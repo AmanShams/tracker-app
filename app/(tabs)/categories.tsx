@@ -14,13 +14,11 @@ import {
 } from 'react-native';
 
 import { typography } from '@/constants/typography';
+import { useIsFocused } from '@react-navigation/native';
 import { ConfirmModal } from '../../components/confirm-modal';
 import { MainHeader } from '../../components/main-header';
 import { CategoryType, useCategories } from '../../store/categoryStore';
 import { useThemeStore } from '../../store/themeStore';
-import { Animated } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
-import { useEffect, useRef } from 'react';
 
 const AnimatedListItem = ({ children, index, isFocused }: { children: React.ReactNode, index: number, isFocused: boolean }) => {
   return (
@@ -102,18 +100,15 @@ export default function CategoriesScreen() {
         </SafeAreaView>
       </View>
 
-      {/* 2. Scrolling Content */}
+      {/* 2. Scrolling Content — pinned header NOT duplicated via stickyHeaderIndices */}
       <ScrollView
         style={[s.scroll, { marginTop: pinnedHeaderH }]}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.scrollContent}
-        stickyHeaderIndices={[0]}
       >
-        {/* Sticky Filter Only (BELT REMOVED) */}
-        <View style={[s.stickyFilterContainer, { backgroundColor: colors.bg }]}>
-          <View style={[s.filterWrapper, { borderBottomColor: colors.separator }]}>
-            <CategoriesTabs active={activeTab} onSelect={setActiveTab} />
-          </View>
+        {/* Filter tabs scroll with content (no sticky overlap with pinned header) */}
+        <View style={[s.filterWrapper, { borderBottomColor: colors.separator }]}>
+          <CategoriesTabs active={activeTab} onSelect={setActiveTab} />
         </View>
 
         {/* List Section */}
@@ -124,7 +119,7 @@ export default function CategoriesScreen() {
                 <View>
                   <View style={s.row}>
                     <View style={[s.iconOuter, { backgroundColor: colors.surface, borderColor: isDark ? '#1C1C1E' : '#f8f8f8' }]}>
-                      <View style={[s.iconBox, { 
+                      <View style={[s.iconBox, {
                         backgroundColor: isDark ? '#1C1C1E' : '#F5F5F7',
                         borderColor: isDark ? '#2C2C2E' : '#E8E8ED'
                       }]}>
@@ -136,8 +131,8 @@ export default function CategoriesScreen() {
                       <Text style={[typography.txSubtitle, { marginTop: 1, color: colors.textSecondary }]} numberOfLines={1}>Created: {item.createdAt}</Text>
                     </View>
                     <View style={s.actions}>
-                      <TouchableOpacity 
-                        activeOpacity={0.7} 
+                      <TouchableOpacity
+                        activeOpacity={0.7}
                         style={s.miniBtn}
                         onPress={() => router.push({
                           pathname: '/create-category',
@@ -184,7 +179,7 @@ export default function CategoriesScreen() {
 const s = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flex: 1, zIndex: 10 },
-  scrollContent: { paddingBottom: 0 },
+  scrollContent: { paddingBottom: 35 },
 
   pinnedHeader: {
     position: 'absolute',

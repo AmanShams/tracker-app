@@ -1,155 +1,387 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { generateId } from '../utils/generateId';
 
 const STORAGE_KEY = 'transactions_data';
+const CHART_CACHE_KEY = 'chart_cache_data';
+
+// ─── Enums ───────────────────────────────────────────────────────────────
 
 export type TransactionType = 'income' | 'expense';
 
+export type TransactionStatus =
+  | 'completed'   // Settled, balance applied
+  | 'pending'     // Authorized but not cleared
+  | 'scheduled'   // Future-dated, not yet active
+  | 'cancelled';  // Voided, no balance impact
+
+// ─── Interfaces ──────────────────────────────────────────────────────────
+
 export interface Transaction {
   id: string;
+
+  // Wallet
+  walletId: string;
+
+  // Type & Status
+  type: TransactionType;
+  status: TransactionStatus;
+
+  // Financial
+  amount: number; // Always positive in domain
+  currency: string;
+
+  // Description
   name: string;
+  notes: string;
+  tags: string[];
+
+  // Category (denormalized snapshots — survives category deletion)
+  categoryId: string;
   categoryName: string;
   categoryIcon: string;
   categoryColor: string;
-  amount: number;
-  type: TransactionType;
+
+  // Links
+  budgetId?: string;
+  personId?: string;
+  originalTxId?: string; // For refunds / partial payments (future)
+
+  // Temporal
   date: string;
   time: string;
-  notes?: string;
-  budgetId?: string; // LINKED BUDGET
+  executedAt?: string; // When pending → completed
+  scheduledDate?: string; // For scheduled transactions
+  clearedDate?: string; // For pending — estimated settlement
+
+  // Metadata
+  isManual: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
+
+/** Lightweight subset for charts — keeps rendering fast */
+export interface ChartTransaction {
+  id: string;
+  name: string;
+  amount: number;
+  type: TransactionType;
+  status: TransactionStatus;
+  date: string;
+  categoryName: string;
+  categoryColor: string;
+}
+
+// ─── Context Type ────────────────────────────────────────────────────────
 
 interface TransactionContextType {
   transactions: Transaction[];
-  balance: number;
-  addTransaction: (tx: Omit<Transaction, 'id'>) => void;
+  chartTransactions: ChartTransaction[];
+  walletBalances: Record<string, number>; // walletId → balance
+  totalBalance: number;
+  pendingExpenses: number;
+  pendingIncome: number;
+  upcomingAmount: number;
+  
+  addTransaction: (tx: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'isManual'>) => string;
   updateTransaction: (tx: Transaction) => void;
   deleteTransaction: (id: string) => void;
-  importTransactions: (newTxs: Omit<Transaction, 'id'>[]) => void;
+  importTransactions: (newTxs: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'isManual'>[]) => void;
+  
+  // Status transitions
+  markAsCompleted: (id: string) => void;
+  markAsCancelled: (id: string) => void;
+  executeScheduled: (id: string) => void; // scheduled → completed
+  
+  // Queries
+  getTransactionsByWallet: (walletId: string) => Transaction[];
+  getTransactionsByStatus: (status: TransactionStatus) => Transaction[];
+  recalculateAllBalances: () => void;
+  
   refreshTransactions: () => Promise<void>;
   isLoaded: boolean;
+  isFullLoaded: boolean;
 }
-
 
 const TransactionContext = createContext<TransactionContextType | undefined>(undefined);
 
+// ─── Helpers ─────────────────────────────────────────────────────────────
+
+function toChartTx(tx: Transaction): ChartTransaction {
+  return {
+    id: tx.id,
+    name: tx.name,
+    amount: tx.amount,
+    type: tx.type,
+    status: tx.status,
+    date: tx.date,
+    categoryName: tx.categoryName,
+    categoryColor: tx.categoryColor,
+  };
+}
+
+function toChartTxs(txs: Transaction[]): ChartTransaction[] {
+  return txs.map(toChartTx);
+}
+
+/**
+ * Calculate wallet balances from a set of transactions.
+ * Only completed transactions count toward balance.
+ */
+function calculateWalletBalances(txs: Transaction[]): Record<string, number> {
+  const balances: Record<string, number> = {};
+
+  for (const tx of txs) {
+    // Transactions with no status (old data before migration) are treated as completed
+    if (tx.status && tx.status !== 'completed') continue;
+
+    if (tx.type === 'income') {
+      balances[tx.walletId] = (balances[tx.walletId] || 0) + tx.amount;
+    } else if (tx.type === 'expense') {
+      balances[tx.walletId] = (balances[tx.walletId] || 0) - tx.amount;
+    }
+  }
+
+  return balances;
+}
+
+function calculateTotalBalance(walletBalances: Record<string, number>): number {
+  return Object.values(walletBalances).reduce((sum, b) => sum + b, 0);
+}
+
+function calculatePendingExpenses(txs: Transaction[]): number {
+  return txs
+    .filter(tx => tx.status === 'pending' && tx.type === 'expense')
+    .reduce((sum, tx) => sum + tx.amount, 0);
+}
+
+function calculatePendingIncome(txs: Transaction[]): number {
+  return txs
+    .filter(tx => tx.status === 'pending' && tx.type === 'income')
+    .reduce((sum, tx) => sum + tx.amount, 0);
+}
+
+function calculateUpcomingAmount(txs: Transaction[]): number {
+  return txs
+    .filter(tx => tx.status === 'scheduled' && tx.type === 'expense')
+    .reduce((sum, tx) => sum + tx.amount, 0);
+}
+
+// ─── Provider ────────────────────────────────────────────────────────────
+
 export function TransactionProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [balance, setBalance] = useState(0);
+  const [chartTransactions, setChartTransactions] = useState<ChartTransaction[]>([]);
+  const [walletBalances, setWalletBalances] = useState<Record<string, number>>({});
+  const [totalBalance, setTotalBalance] = useState(0);
+  const [pendingExpenses, setPendingExpenses] = useState(0);
+  const [pendingIncome, setPendingIncome] = useState(0);
+  const [upcomingAmount, setUpcomingAmount] = useState(0);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isFullLoaded, setIsFullLoaded] = useState(false);
 
-  const refreshTransactions = async () => {
+  // ── Derived state calculations ──
+
+  const recalculateAllBalances = useCallback(() => {
+    const balances = calculateWalletBalances(transactions);
+    setWalletBalances(balances);
+    setTotalBalance(calculateTotalBalance(balances));
+    setPendingExpenses(calculatePendingExpenses(transactions));
+    setPendingIncome(calculatePendingIncome(transactions));
+    setUpcomingAmount(calculateUpcomingAmount(transactions));
+  }, [transactions]);
+
+  // Recalculate whenever transactions change
+  useEffect(() => {
+    if (isLoaded) {
+      recalculateAllBalances();
+    }
+  }, [transactions, isLoaded, recalculateAllBalances]);
+
+  // ── Persistence ──
+
+  const persistAll = useCallback(async (txs: Transaction[]) => {
     try {
-      const storedTransactions = await AsyncStorage.getItem(STORAGE_KEY);
-      let parsedTransactions: Transaction[] = [];
-      if (storedTransactions) {
-        const rawTransactions = JSON.parse(storedTransactions);
-        
-        parsedTransactions = rawTransactions.map((tx: any) => ({
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(txs));
+      await AsyncStorage.setItem(CHART_CACHE_KEY, JSON.stringify(toChartTxs(txs)));
+    } catch (e) {
+      console.error('Failed to persist transactions', e);
+    }
+  }, []);
+
+  // Save whenever transactions change (after initial load)
+  useEffect(() => {
+    if (isFullLoaded) {
+      persistAll(transactions);
+    }
+  }, [transactions, isFullLoaded, persistAll]);
+
+  // ── Load from storage ──
+
+  const refreshTransactions = useCallback(async () => {
+    try {
+      // Load chart cache first for instant UI
+      const storedChart = await AsyncStorage.getItem(CHART_CACHE_KEY);
+      if (storedChart) {
+        const parsed: ChartTransaction[] = JSON.parse(storedChart).map((tx: any) => ({
           ...tx,
           amount: Number(tx.amount) || 0,
           date: String(tx.date || ''),
         }));
+        setChartTransactions(parsed);
+      }
 
-        setTransactions(parsedTransactions);
+      // Load full data first
+      const storedFull = await AsyncStorage.getItem(STORAGE_KEY);
+      if (storedFull) {
+        const raw = JSON.parse(storedFull);
+        const parsed: Transaction[] = raw.map((tx: any) => ({
+          ...tx,
+          amount: Number(tx.amount) || 0,
+          date: String(tx.date || ''),
+          tags: Array.isArray(tx.tags) ? tx.tags : [],
+          notes: tx.notes || '',
+        }));
+
+        setTransactions(prev => (prev.length === 0 ? parsed : prev));
       }
-      
-      const storedBalance = await AsyncStorage.getItem('balance_data');
-      let parsedBalance = Number(storedBalance);
-      if (isNaN(parsedBalance) || storedBalance === null) {
-        parsedBalance = parsedTransactions.reduce((acc, tx) => acc + (tx.type === 'income' ? tx.amount : -tx.amount), 0);
-      }
-      setBalance(parsedBalance);
+
+      // Signal UI is ready AFTER data is loaded
+      setIsLoaded(true);
+      setIsFullLoaded(true);
     } catch (e) {
       console.error('Failed to load transactions', e);
-    } finally {
-      setIsLoaded(true);
+      if (!isLoaded) setIsLoaded(true);
+      if (!isFullLoaded) setIsFullLoaded(true);
     }
-  };
+  }, []);
 
-  // Load from AsyncStorage
+  // Load on mount
   useEffect(() => {
     refreshTransactions();
   }, []);
 
+  // ── CRUD Operations ──
 
-  // Save to AsyncStorage
-  useEffect(() => {
-    if (isLoaded) {
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
-      AsyncStorage.setItem('balance_data', balance.toString());
-    }
-  }, [transactions, balance, isLoaded]);
-
-  const addTransaction = (newTx: Omit<Transaction, 'id'>) => {
+  const addTransaction = (input: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'isManual'>): string => {
+    const now = new Date().toISOString();
     const tx: Transaction = {
-      ...newTx,
-      id: Math.random().toString(36).substr(2, 9),
+      ...input,
+      id: generateId('tx'),
+      isManual: true,
+      createdAt: now,
+      updatedAt: now,
     };
-    
+
     setTransactions(prev => [tx, ...prev]);
-    
-    // Update balance
-    if (tx.type === 'income') {
-      setBalance(prev => (isNaN(prev) ? 0 : prev) + tx.amount);
-    } else {
-      setBalance(prev => (isNaN(prev) ? 0 : prev) - tx.amount);
-    }
+    setChartTransactions(prev => [toChartTx(tx), ...prev]);
+    return tx.id;
   };
 
   const updateTransaction = (updatedTx: Transaction) => {
-    const oldTx = transactions.find(t => t.id === updatedTx.id);
-    if (!oldTx) return;
-
-    setBalance(b => {
-      let newBalance = isNaN(b) ? 0 : b;
-      // Undo old
-      if (oldTx.type === 'income') newBalance -= oldTx.amount;
-      else newBalance += oldTx.amount;
-      // Apply new
-      if (updatedTx.type === 'income') newBalance += updatedTx.amount;
-      else newBalance -= updatedTx.amount;
-      return newBalance;
-    });
-
-    setTransactions(prev => prev.map(t => t.id === updatedTx.id ? updatedTx : t));
+    setTransactions(prev =>
+      prev.map(t =>
+        t.id === updatedTx.id
+          ? { ...updatedTx, updatedAt: new Date().toISOString() }
+          : t
+      )
+    );
+    setChartTransactions(prev =>
+      prev.map(t => (t.id === updatedTx.id ? toChartTx(updatedTx) : t))
+    );
   };
 
   const deleteTransaction = (id: string) => {
-    const oldTx = transactions.find(t => t.id === id);
-    if (!oldTx) return;
-
-    setBalance(b => {
-      const current = isNaN(b) ? 0 : b;
-      return oldTx.type === 'income' ? current - oldTx.amount : current + oldTx.amount;
-    });
     setTransactions(prev => prev.filter(t => t.id !== id));
+    setChartTransactions(prev => prev.filter(t => t.id !== id));
   };
 
-  const importTransactions = (newTxs: Omit<Transaction, 'id'>[]) => {
-    const txs: Transaction[] = newTxs.map(newTx => ({
-      ...newTx,
-      id: Math.random().toString(36).substr(2, 9),
+  const importTransactions = (newTxs: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'isManual'>[]) => {
+    const now = new Date().toISOString();
+    const txs: Transaction[] = newTxs.map(input => ({
+      ...input,
+      id: generateId('tx'),
+      isManual: true,
+      createdAt: now,
+      updatedAt: now,
     }));
 
     setTransactions(prev => [...txs, ...prev]);
-
-    setBalance(b => {
-      let newBalance = isNaN(b) ? 0 : b;
-      txs.forEach(tx => {
-        if (tx.type === 'income') newBalance += tx.amount;
-        else newBalance -= tx.amount;
-      });
-      return newBalance;
-    });
+    setChartTransactions(prev => [...txs.map(toChartTx), ...prev]);
   };
 
+  // ── Status Transitions ──
+
+  const markAsCompleted = (id: string) => {
+    setTransactions(prev =>
+      prev.map(tx =>
+        tx.id === id && tx.status === 'pending'
+          ? { ...tx, status: 'completed', executedAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+          : tx
+      )
+    );
+  };
+
+  const markAsCancelled = (id: string) => {
+    setTransactions(prev =>
+      prev.map(tx =>
+        tx.id === id && (tx.status === 'pending' || tx.status === 'scheduled')
+          ? { ...tx, status: 'cancelled', updatedAt: new Date().toISOString() }
+          : tx
+      )
+    );
+  };
+
+  const executeScheduled = (id: string) => {
+    setTransactions(prev =>
+      prev.map(tx =>
+        tx.id === id && tx.status === 'scheduled'
+          ? { ...tx, status: 'completed', date: tx.scheduledDate || tx.date, executedAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+          : tx
+      )
+    );
+  };
+
+  // ── Queries ──
+
+  const getTransactionsByWallet = useCallback(
+    (walletId: string) => transactions.filter(tx => tx.walletId === walletId),
+    [transactions]
+  );
+
+  const getTransactionsByStatus = useCallback(
+    (status: TransactionStatus) => transactions.filter(tx => tx.status === status),
+    [transactions]
+  );
+
   return (
-    <TransactionContext.Provider value={{ transactions, balance, addTransaction, updateTransaction, deleteTransaction, importTransactions, refreshTransactions, isLoaded }}>
+    <TransactionContext.Provider
+      value={{
+        transactions,
+        chartTransactions,
+        walletBalances,
+        totalBalance,
+        pendingExpenses,
+        pendingIncome,
+        upcomingAmount,
+        addTransaction,
+        updateTransaction,
+        deleteTransaction,
+        importTransactions,
+        markAsCompleted,
+        markAsCancelled,
+        executeScheduled,
+        getTransactionsByWallet,
+        getTransactionsByStatus,
+        recalculateAllBalances,
+        refreshTransactions,
+        isLoaded,
+        isFullLoaded,
+      }}
+    >
       {children}
     </TransactionContext.Provider>
   );
-
 }
 
 export function useTransactions() {

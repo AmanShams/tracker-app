@@ -25,7 +25,7 @@ export default function SetBudgetScreen() {
   const { editId } = useLocalSearchParams<{ editId?: string }>();
   const { addBudget, updateBudget, budgets } = useBudgets();
   const { categories } = useCategories();
-  const { balance } = useTransactions();
+  const { totalBalance } = useTransactions();
   const { isDark, colors } = useThemeStore();
 
   const [name, setName] = useState('');
@@ -33,7 +33,7 @@ export default function SetBudgetScreen() {
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
 
   const numAmount = parseFloat(amount || '0');
-  const isOverBalance = !isNaN(numAmount) && amount !== '' && numAmount > (editId ? 999999 : balance);
+  const isOverBalance = !isNaN(numAmount) && amount !== '' && numAmount > (editId ? 999999 : totalBalance);
 
   const expenseCategories = categories.filter(c => c.type === 'expense');
 
@@ -67,10 +67,10 @@ export default function SetBudgetScreen() {
       });
     } else {
       // Check if balance is sufficient
-      if (balance < numAmountValue) {
+      if (totalBalance < numAmountValue) {
         Alert.alert(
           "Insufficient Balance", 
-          `Your total balance (Rs ${balance.toLocaleString()}) is less than the requested budget amount.`,
+          `Your total balance (Rs ${totalBalance.toLocaleString()}) is less than the requested budget amount.`,
           [{ text: "OK" }]
         );
         return;
@@ -127,7 +127,7 @@ export default function SetBudgetScreen() {
                 value={amount}
                 onChangeText={setAmount}
               />
-              <Text style={[styles.balanceInfo, { color: colors.textSecondary }]}>Available: Rs {balance.toLocaleString()}</Text>
+              <Text style={[styles.balanceInfo, { color: colors.textSecondary }]}>Available: Rs {totalBalance.toLocaleString()}</Text>
               {isOverBalance && (
                 <View style={styles.warningContainer}>
                   <Ionicons name="warning-outline" size={14} color={colors.red} style={{ marginRight: 4 }} />

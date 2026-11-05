@@ -16,13 +16,16 @@ import {
 } from 'react-native';
 import { FormHeader } from '../components/form-header';
 import { useTransactions, Transaction } from '../store/transactionStore';
+import { useWallets } from '../store/walletStore';
 import { useThemeStore } from '../store/themeStore';
+import { generateId } from '../utils/generateId';
 
 const NativeAlert = Platform.OS === 'web' ? { alert: (t: string, m: string) => alert(`${t}: ${m}`) } as any : Alert;
 
 export default function ImportJsonScreen() {
   const router = useRouter();
   const { importTransactions } = useTransactions();
+  const { defaultWallet } = useWallets();
   const { isDark, colors } = useThemeStore();
   
   const [jsonInput, setJsonInput] = useState('');
@@ -41,20 +44,32 @@ export default function ImportJsonScreen() {
         throw new Error('JSON root must be an array of transactions.');
       }
       
-      const validated: Omit<Transaction, 'id'>[] = parsed.map((item, idx) => {
+      const walletId = defaultWallet?.id || '';
+      const validated: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'isManual'>[] = parsed.map((item, idx) => {
         if (!item.name || typeof item.amount !== 'number') {
           throw new Error(`Item at index ${idx} is missing a "name" (string) or "amount" (number).`);
         }
         return {
           name: item.name,
           amount: item.amount,
+          walletId: item.walletId || walletId,
+          type: item.type === 'income' ? 'income' : 'expense',
+          status: item.status || 'completed',
+          currency: 'INR',
+          categoryId: item.categoryId || '',
           categoryName: item.categoryName || 'Imported',
           categoryIcon: item.categoryIcon || 'list-outline',
           categoryColor: item.categoryColor || '#9CA3AF',
-          type: item.type === 'income' ? 'income' : 'expense',
+          budgetId: item.budgetId || undefined,
+          personId: item.personId || undefined,
+          originalTxId: item.originalTxId || undefined,
           date: item.date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
           time: item.time || new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase(),
+          scheduledDate: item.scheduledDate || undefined,
+          executedAt: item.executedAt || undefined,
+          clearedDate: item.clearedDate || undefined,
           notes: item.notes || '',
+          tags: item.tags || [],
         };
       });
 
@@ -78,7 +93,7 @@ export default function ImportJsonScreen() {
           <View style={styles.form}>
             <Text style={[styles.label, { color: colors.textSecondary }]}>Paste JSON Array Below</Text>
             <Text style={[styles.hint, { color: colors.textTertiary }]}>
-              {`Example format:\n[\n  { "name": "Salary", "amount": 5000, "type": "income", "categoryName": "Work" },\n  { "name": "Lunch", "amount": 250, "type": "expense" }\n]`}
+              {`Example format:\n[\n  { "name": "Salary", "amount": 5000, "type": "income" },\n  { "name": "Lunch", "amount": 250, "type": "expense" }\n]`}
             </Text>
 
             <TextInput

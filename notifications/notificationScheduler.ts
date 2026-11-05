@@ -27,10 +27,18 @@ export const syncNotifications = async (reminders: Reminder[]) => {
       importance: AndroidImportance.HIGH,
     });
 
+    // ────────────────────────────────────────────────────────
+    // FIX: Cancel ALL existing pending trigger notifications
+    // BEFORE rescheduling. This prevents stale/overdue triggers
+    // from firing immediately when the app opens.
+    // ────────────────────────────────────────────────────────
+    await notifee.cancelTriggerNotifications();
+
+    const now = Date.now();
+    const TIME_BUFFER_MS = 15_000; // 15 second safety buffer
+
     for (const reminder of reminders) {
       if (!reminder.isEnabled) {
-        // Cancel the scheduled notification trigger
-        await notifee.cancelNotification(reminder.id);
         continue;
       }
 
@@ -43,17 +51,17 @@ export const syncNotifications = async (reminders: Reminder[]) => {
 
       if (reminder.frequency === 'daily') {
         date.setHours(reminder.hour, reminder.minute, 0, 0);
-        if (date.getTime() <= Date.now()) {
+        if (date.getTime() <= now + TIME_BUFFER_MS) {
           date.setDate(date.getDate() + 1);
         }
         repeatFreq = RepeatFrequency.DAILY;
       } else if (reminder.frequency === 'weekly') {
-        const targetDay = (reminder.days && reminder.days.length > 0) ? reminder.days[0] : 0; // Default to Sunday (0)
+        const targetDay = (reminder.days && reminder.days.length > 0) ? reminder.days[0] : 0;
         const currentDay = date.getDay();
         let daysToAdd = (targetDay - currentDay + 7) % 7;
-        
+
         date.setHours(reminder.hour, reminder.minute, 0, 0);
-        if (daysToAdd === 0 && date.getTime() <= Date.now()) {
+        if (daysToAdd === 0 && date.getTime() <= now + TIME_BUFFER_MS) {
           daysToAdd = 7;
         }
         date.setDate(date.getDate() + daysToAdd);
@@ -62,10 +70,20 @@ export const syncNotifications = async (reminders: Reminder[]) => {
         const targetDate = reminder.dateOfMonth || 1;
         date.setDate(targetDate);
         date.setHours(reminder.hour, reminder.minute, 0, 0);
-        if (date.getTime() <= Date.now()) {
+        if (date.getTime() <= now + TIME_BUFFER_MS) {
           date.setMonth(date.getMonth() + 1);
         }
         repeatFreq = RepeatFrequency.MONTHLY;
+      }
+
+      // ────────────────────────────────────────────────────────
+      // FIX: Safety net — if timestamp is somehow still in the
+      // past (or within the buffer), skip this reminder entirely
+      // rather than firing an immediate notification.
+      // ────────────────────────────────────────────────────────
+      if (date.getTime() <= now + TIME_BUFFER_MS) {
+        console.warn(`syncNotifications: Skipping reminder ${reminder.id} — computed timestamp ${date.toISOString()} is not sufficiently in the future.`);
+        continue;
       }
 
       const trigger: any = {

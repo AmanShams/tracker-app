@@ -1,10 +1,10 @@
 import { useIsFocused } from '@react-navigation/native';
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { typography } from '../constants/typography';
 import { useBudgets } from '../store/budgetStore';
 import { useThemeStore } from '../store/themeStore';
-import { Transaction } from '../store/transactionStore';
+import { Transaction, useTransactions } from '../store/transactionStore';
 import { TransactionItem } from './transaction-item';
 
 const FILTERS = ['All', 'Expense', 'Income'];
@@ -15,24 +15,33 @@ interface TransactionListProps {
   limit?: number;
 }
 
-const AnimatedListItem = ({ children, index, isFocused }: { children: React.ReactNode, index: number, isFocused: boolean }) => {
-  return (
-    <View>
-      {children}
-    </View>
-  );
-};
-
 export function TransactionList({ transactions, showFilter = true, limit }: TransactionListProps) {
   const { colors } = useThemeStore();
   const { budgets } = useBudgets();
   const isFocused = useIsFocused();
   const [activeFilter, setActiveFilter] = useState('All');
 
-  const filtered = transactions.filter(tx => {
-    if (activeFilter === 'All') return true;
-    return tx.type.toLowerCase() === activeFilter.toLowerCase();
-  });
+  // ── Running balance calculation (uses ALL transactions for accuracy) ──
+  const allTransactions = useTransactions().transactions;
+  const runningBalanceMap = useMemo(() => {
+    const completed = allTransactions.filter(tx => !tx.status || tx.status === 'completed');
+    const sorted = [...completed].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const map: Record<string, number> = {};
+    let balance = 0;
+    for (const tx of sorted) {
+      if (tx.type === 'income') balance += tx.amount;
+      else balance -= tx.amount;
+      map[tx.id] = balance;
+    }
+    return map;
+  }, [allTransactions]);
+
+  const filtered = useMemo(() => {
+    return transactions.filter(tx => {
+      if (activeFilter === 'All') return true;
+      return tx.type === activeFilter.toLowerCase();
+    });
+  }, [transactions, activeFilter]);
 
   const displayList = limit ? filtered.slice(0, limit) : filtered;
 
@@ -43,11 +52,21 @@ export function TransactionList({ transactions, showFilter = true, limit }: Tran
     grouped[tx.date].push(tx);
   });
 
-  const sortedDates = Object.keys(grouped).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+  const sortedDates = Object.keys(grouped).sort(
+    (a, b) => new Date(b).getTime() - new Date(a).getTime()
+  );
 
   const getRelativeDate = (dateStr: string) => {
-    const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    const yesterday = new Date(Date.now() - 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const today = new Date().toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    const yesterday = new Date(Date.now() - 86400000).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
     if (dateStr === today) return 'Today';
     if (dateStr === yesterday) return 'Yesterday';
     return dateStr;
@@ -58,8 +77,12 @@ export function TransactionList({ transactions, showFilter = true, limit }: Tran
   return (
     <View style={s.container}>
       {showFilter && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>
-          {FILTERS.map((f) => {
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={s.filterRow}
+        >
+          {FILTERS.map(f => {
             const isActive = f === activeFilter;
             return (
               <TouchableOpacity
@@ -69,10 +92,20 @@ export function TransactionList({ transactions, showFilter = true, limit }: Tran
                 style={[
                   s.filterPill,
                   { backgroundColor: colors.bg, borderColor: colors.border },
-                  isActive && { backgroundColor: colors.accent + '20', borderColor: colors.accent }
+                  isActive && {
+                    backgroundColor: colors.accent + '20',
+                    borderColor: colors.accent,
+                  },
                 ]}
               >
-                <Text style={[isActive ? typography.filterActive : typography.filterInactive, { color: isActive ? colors.accent : colors.textSecondary }]}>{f}</Text>
+                <Text
+                  style={[
+                    isActive ? typography.filterActive : typography.filterInactive,
+                    { color: isActive ? colors.accent : colors.textSecondary },
+                  ]}
+                >
+                  {f}
+                </Text>
               </TouchableOpacity>
             );
           })}
@@ -80,26 +113,30 @@ export function TransactionList({ transactions, showFilter = true, limit }: Tran
       )}
 
       <View style={s.list}>
-        {sortedDates.map((date) => {
+        {sortedDates.map(date => {
           const headerIndex = globalIndex++;
           return (
             <View key={date} style={s.dateGroup}>
-              <AnimatedListItem index={headerIndex} isFocused={isFocused}>
-                <View style={s.dateHeader}>
-                  <Text style={[s.dateHeaderText, { color: colors.textSecondary }]}>{getRelativeDate(date)}</Text>
-                  <View style={[s.headerLine, { backgroundColor: colors.separator }]} />
-                </View>
-              </AnimatedListItem>
+              <View style={s.dateHeader}>
+                <Text style={[s.dateHeaderText, { color: colors.textSecondary }]}>
+                  {getRelativeDate(date)}
+                </Text>
+                <View style={[s.headerLine, { backgroundColor: colors.separator }]} />
+              </View>
               {grouped[date].map((item, i) => {
                 const itemIndex = globalIndex++;
                 return (
-                  <AnimatedListItem key={item.id} index={itemIndex} isFocused={isFocused}>
-                    <TransactionItem
-                      item={item}
-                      last={i === grouped[date].length - 1}
-                      budgetName={item.budgetId ? budgets.find(b => b.id === item.budgetId)?.name : undefined}
-                    />
-                  </AnimatedListItem>
+                  <TransactionItem
+                    key={item.id}
+                    item={item}
+                    last={i === grouped[date].length - 1}
+                    runningBalance={runningBalanceMap[item.id]}
+                    budgetName={
+                      item.budgetId
+                        ? budgets.find(b => b.id === item.budgetId)?.name
+                        : undefined
+                    }
+                  />
                 );
               })}
             </View>
@@ -108,7 +145,9 @@ export function TransactionList({ transactions, showFilter = true, limit }: Tran
 
         {displayList.length === 0 && (
           <View style={{ paddingTop: 40, alignItems: 'center' }}>
-            <Text style={{ fontFamily: 'Inter_400Regular', color: colors.textTertiary, fontSize: 14 }}>No transactions found</Text>
+            <Text style={{ fontFamily: 'Inter_400Regular', color: colors.textTertiary, fontSize: 14 }}>
+              No transactions found
+            </Text>
           </View>
         )}
       </View>

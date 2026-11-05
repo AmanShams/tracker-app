@@ -108,8 +108,10 @@ interface ThemeStore {
   mode: ThemeMode;
   isDark: boolean;
   colors: ThemeColors;
+  soundEnabled: boolean;
   setMode: (mode: ThemeMode) => void;
   toggleTheme: () => void;
+  toggleSound: () => void;
 }
 
 const themeOrder: ThemeMode[] = ['light-dark-nav', 'light', 'dark', 'dark-light-nav'];
@@ -119,6 +121,7 @@ export const useThemeStore = create<ThemeStore>()(
     (set) => ({
       mode: 'light-dark-nav',
       ...themes['light-dark-nav'],
+      soundEnabled: true,
       
       setMode: (newMode) => set({ mode: newMode, ...themes[newMode] }),
       toggleTheme: () => set((state) => {
@@ -126,6 +129,7 @@ export const useThemeStore = create<ThemeStore>()(
         const nextMode = themeOrder[(idx + 1) % themeOrder.length];
         return { mode: nextMode, ...themes[nextMode] };
       }),
+      toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
     }),
     {
       name: 'theme-storage-vfinal-4', // Hard reset for the pure white update

@@ -51,6 +51,18 @@ export const saveExpense = async (expense: Expense): Promise<void> => {
     
     const transactions: Transaction[] = existingTransactionsStr ? JSON.parse(existingTransactionsStr) : [];
     const balance = existingBalanceStr ? Number(existingBalanceStr) : 0;
+
+    // Look up the default wallet ID
+    let walletId = '';
+    try {
+      const walletsStr = await AsyncStorage.getItem('wallets_data');
+      if (walletsStr) {
+        const wallets = JSON.parse(walletsStr);
+        const defaultW = wallets.find((w: any) => w.isDefault);
+        if (defaultW) walletId = defaultW.id;
+        else if (wallets.length > 0) walletId = wallets[0].id;
+      }
+    } catch { /* fallback to empty */ }
     
     const catDetails = getCategoryDetails(expense.category, expense.categoryId);
     
@@ -59,13 +71,27 @@ export const saveExpense = async (expense: Expense): Promise<void> => {
       id: expense.id,
       name: expense.name,
       amount: expense.amount,
+      walletId,
+      type: 'expense',
+      status: 'completed',
+      currency: 'INR',
+      categoryId: catDetails.id || '',
       categoryName: catDetails.name,
       categoryIcon: catDetails.icon,
       categoryColor: catDetails.color,
-      type: 'expense',
+      budgetId: undefined,
+      personId: undefined,
+      originalTxId: undefined,
       date: expense.date,
       time: expense.time,
+      scheduledDate: undefined,
+      executedAt: undefined,
+      clearedDate: undefined,
       notes: expense.notes,
+      tags: [],
+      isManual: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
     
     const updatedTransactions = [newTransaction, ...transactions];

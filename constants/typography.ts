@@ -135,20 +135,20 @@ export const typography = {
   /** Positive transaction amount */
   amountPositive: {
     fontFamily: fonts.semiBold,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600' as const,
-    letterSpacing: -0.6, // Tight tracking
-    lineHeight: 20,
+    letterSpacing: -0.4, // Tight tracking
+    lineHeight: 18,
     color: '#16A34A',
   },
 
   /** Negative / neutral transaction amount */
   amountNegative: {
     fontFamily: fonts.semiBold,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600' as const,
-    letterSpacing: -0.6, // Tight tracking
-    lineHeight: 20,
+    letterSpacing: -0.4, // Tight tracking
+    lineHeight: 18,
     color: '#FF3B30',
   },
 

@@ -26,9 +26,9 @@ const NativeAlert = Platform.OS === 'web' ? { alert: (t: string, m: string) => a
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { transactions, balance, refreshTransactions } = useTransactions();
+  const { transactions, totalBalance, refreshTransactions } = useTransactions();
   const { budgets } = useBudgets();
-  const { isDark, mode, setMode, toggleTheme, colors } = useThemeStore();
+  const { isDark, mode, setMode, toggleTheme, colors, soundEnabled, toggleSound } = useThemeStore();
 
   const [pinnedHeaderH, setPinnedHeaderH] = useState(130);
 
@@ -54,6 +54,7 @@ export default function ProfileScreen() {
     // { id: '1', title: 'Personal Info', icon: 'person-outline' },
     // { id: '2', title: 'Security', icon: 'shield-checkmark-outline' },
     // { id: 'dark_mode', title: `Theme: ${getThemeDisplay()}`, icon: isDark ? 'moon' : 'moon-outline', isToggle: true },
+    { id: 'sound', title: 'Sound Effects', icon: soundEnabled ? 'volume-high-outline' : 'volume-mute-outline', isToggle: true },
     { id: 'reminders', title: 'Reminders', icon: 'notifications-outline' },
     { id: 'import_json', title: 'Import Transactions (JSON)', icon: 'download-outline' },
     // { id: '3', title: 'Payment Methods', icon: 'card-outline' },
@@ -125,6 +126,8 @@ export default function ProfileScreen() {
                     router.push('/reminders');
                   } else if (item.id === 'import_json') {
                     router.push('/import-json');
+                  } else if (item.id === 'sound') {
+                    toggleSound();
                   } else if (item.isToggle) {
                     toggleTheme();
                   }
@@ -139,10 +142,16 @@ export default function ProfileScreen() {
                 </View>
                 <View style={s.menuTextSide}>
                   <Text style={[s.menuTitleText, { color: colors.text }]}>{item.title}</Text>
-                </View>
-                {item.isToggle ? (
-                  <View style={[s.toggleTrack, { backgroundColor: isDark ? colors.accent : (isDark ? '#3A3A3C' : '#EAEAED') }, isDark && { backgroundColor: '#32D74B' }]}>
-                    <View style={[s.toggleKnob, isDark && s.toggleKnobActive]} />
+                </View>                  {item.isToggle ? (
+                  <View style={[s.toggleTrack, {
+                    backgroundColor: item.id === 'sound'
+                      ? (soundEnabled ? '#32D74B' : (isDark ? '#3A3A3C' : '#EAEAED'))
+                      : (isDark ? colors.accent : (isDark ? '#3A3A3C' : '#EAEAED'))
+                  }]}>
+                    <View style={[
+                      s.toggleKnob,
+                      (item.id === 'sound' ? soundEnabled : isDark) && s.toggleKnobActive,
+                    ]} />
                   </View>
                 ) : (
                   <Ionicons name="chevron-forward" size={12} color={colors.textTertiary} />

@@ -58,13 +58,18 @@ export default function CreateCategoryScreen() {
   const handleSave = () => {
     if (!name) return;
     if (editId) {
+      // The store preserves the original createdAt — no need to pass it
       updateCategory({
         id: editId,
         name,
         icon: selectedIcon,
         color: selectedColor,
         type,
-        createdAt: new Date().toISOString()
+        parentId: null,
+        isSystem: false,
+        isArchived: false,
+        sortOrder: 0,
+        createdAt: '', // Store preserves the original value
       });
     } else {
       addCategory({
@@ -72,7 +77,6 @@ export default function CreateCategoryScreen() {
         icon: selectedIcon,
         color: selectedColor,
         type,
-        createdAt: new Date().toISOString()
       });
     }
     router.back();

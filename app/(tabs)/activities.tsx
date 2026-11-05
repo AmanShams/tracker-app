@@ -3,16 +3,27 @@ import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 dayjs.extend(customParseFormat);
 
-import React, { useMemo, useState } from 'react';
-import { Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { PieChart } from 'react-native-gifted-charts';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop, Line as SvgLine } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop, Line as SvgLine, Text as SvgText } from 'react-native-svg';
 import { MainHeader } from '../../components/main-header';
 import { useThemeStore } from '../../store/themeStore';
 import { useTransactions } from '../../store/transactionStore';
 
 // ─── Custom Bicolor Area Chart ────────────────────────────────────────────────
-interface ChartPoint { value: number; label?: string }
+interface ChartPoint {
+  value: number;
+  label?: string;
+  name?: string;
+  date?: string;
+  txType?: 'income' | 'expense';
+  categoryName?: string;
+  categoryColor?: string;
+  amount?: number;
+}
 
 interface BicolorAreaChartProps {
   data: ChartPoint[];
@@ -21,6 +32,9 @@ interface BicolorAreaChartProps {
   textColor: string;
   separatorColor: string;
   isDark: boolean;
+  colors: any;
+  zoomLevel: number;
+  onZoomChange?: (z: number) => void;
 }
 
 function BicolorAreaChart({
@@ -30,13 +44,26 @@ function BicolorAreaChart({
   textColor,
   separatorColor,
   isDark,
+  colors,
+  zoomLevel = 1,
+  onZoomChange,
 }: BicolorAreaChartProps) {
-  const [width, setWidth] = useState(0);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [scrollX, setScrollX] = useState(0);
+  const chartScrollRef = React.useRef<ScrollView>(null);
 
   const PAD_TOP = 12;
-  const PAD_BOTTOM = 6;
-  const HEIGHT = 180;
+  const PAD_BOTTOM = 18;
+  const HEIGHT = 190;
+  const TIMELINE_H = 30;
   const chartH = HEIGHT - PAD_TOP - PAD_BOTTOM;
+
+  // Expand chart width based on zoom level (each data point: 8px * zoomLevel minimum spacing)
+  const BASE_SPACING = 8;
+  const pointSpacing = BASE_SPACING * Math.max(zoomLevel, 0.3);
+  const dataLen = Math.max(data.length, 2);
+  const expandedW = Math.max(containerWidth, (dataLen - 1) * pointSpacing);
 
   const values = data.map(d => d.value);
   const maxPos = Math.max(...values, 0);
@@ -46,7 +73,7 @@ function BicolorAreaChart({
   const zeroY = PAD_TOP + (absMax / (absMax * 2)) * chartH;
   const pixPerUnit = chartH / (absMax * 2);
 
-  const getX = (i: number) => (i / (data.length - 1)) * width;
+  const getX = (i: number) => (i / (dataLen - 1)) * expandedW;
   const getY = (v: number) => zeroY - v * pixPerUnit;
 
   type Pt = { x: number; y: number };
@@ -91,41 +118,307 @@ function BicolorAreaChart({
     yRefs.push({ v: -v, y: getY(-v) });
   }
 
+  const dismissTooltip = useCallback(() => setSelectedIdx(null), []);
+
+  const selPt = selectedIdx !== null ? data[selectedIdx] : null;
+  const selX = selectedIdx !== null ? getX(selectedIdx) : 0;
+  const selY = selectedIdx !== null ? getY(data[selectedIdx].value) : 0;
+  const tooltipAbove = selY > HEIGHT / 2;
+
+  // Pinch-to-zoom via gesture handler
+  const pinchGestureRef = useRef({ initialZoom: zoomLevel });
+  const pinchGesture = useMemo(() => Gesture.Pinch()
+    .onStart(() => {
+      pinchGestureRef.current.initialZoom = zoomLevel;
+    })
+    .onUpdate((event) => {
+      const z = Math.max(0.3, Math.min(2, Math.round(pinchGestureRef.current.initialZoom * event.scale * 10) / 10));
+      onZoomChange?.(z);
+    }), [onZoomChange]);
+
   return (
-    <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ width: '100%' }}>
-      {width > 0 && (
-        <Svg width={width} height={HEIGHT}>
-          <Defs>
-            <LinearGradient id="grad_pos" x1="0" y1={PAD_TOP} x2="0" y2={zeroY} gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={green} stopOpacity="0.3" />
-              <Stop offset="1" stopColor={green} stopOpacity="0.02" />
-            </LinearGradient>
-            <LinearGradient id="grad_neg" x1="0" y1={zeroY} x2="0" y2={HEIGHT - PAD_BOTTOM} gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={red} stopOpacity="0.02" />
-              <Stop offset="1" stopColor={red} stopOpacity="0.3" />
-            </LinearGradient>
-          </Defs>
+    <GestureDetector gesture={pinchGesture}>
+      <View style={{ position: 'relative', width: '100%' }}>
+        <View onLayout={e => setContainerWidth(e.nativeEvent.layout.width)} style={{ width: '100%' }}>
+          {containerWidth > 0 && (
+            <ScrollView
+              ref={chartScrollRef}
+              horizontal
+              showsHorizontalScrollIndicator={true}
+              onScroll={e => setScrollX(e.nativeEvent.contentOffset.x)}
+              scrollEventThrottle={16}
+              onContentSizeChange={(w) => {
+                // Auto-scroll to end (latest data) on mount/range change
+                if (w > containerWidth) {
+                  chartScrollRef.current?.scrollToEnd({ animated: false });
+                }
+              }}
+            >
+              <Svg width={expandedW} height={HEIGHT}>
+                <Defs>
+                  <LinearGradient id="grad_pos" x1="0" y1={PAD_TOP} x2="0" y2={zeroY} gradientUnits="userSpaceOnUse">
+                    <Stop offset="0" stopColor={green} stopOpacity="0.3" />
+                    <Stop offset="1" stopColor={green} stopOpacity="0.02" />
+                  </LinearGradient>
+                  <LinearGradient id="grad_neg" x1="0" y1={zeroY} x2="0" y2={HEIGHT - PAD_BOTTOM} gradientUnits="userSpaceOnUse">
+                    <Stop offset="0" stopColor={red} stopOpacity="0.02" />
+                    <Stop offset="1" stopColor={red} stopOpacity="0.3" />
+                  </LinearGradient>
+                </Defs>
 
-          {yRefs.map(({ v, y }) => (
-            <SvgLine key={`ref-${v}`} x1={0} y1={y} x2={width} y2={y} stroke={separatorColor} strokeWidth={0.5} strokeDasharray="4,4" opacity={0.3} />
-          ))}
+                {yRefs.map(({ v, y }) => (
+                  <SvgLine key={`ref-${v}`} x1={0} y1={y} x2={expandedW} y2={y} stroke={separatorColor} strokeWidth={0.5} strokeDasharray="4,4" opacity={0.3} />
+                ))}
 
-          <SvgLine x1={0} y1={zeroY} x2={width} y2={zeroY} stroke={separatorColor} strokeWidth={0.8} opacity={0.6} />
+                <SvgLine x1={0} y1={zeroY} x2={expandedW} y2={zeroY} stroke={separatorColor} strokeWidth={0.8} opacity={0.6} />
 
-          {segments.map((seg, i) => (
-            <Path key={`area-${i}`} d={areaPath(seg.pts)} fill={`url(#${seg.positive ? 'grad_pos' : 'grad_neg'})`} stroke="none" />
-          ))}
+                {segments.map((seg, i) => (
+                  <Path key={`area-${i}`} d={areaPath(seg.pts)} fill={`url(#${seg.positive ? 'grad_pos' : 'grad_neg'})`} stroke="none" />
+                ))}
 
-          {segments.map((seg, i) => (
-            <Path key={`line-${i}`} d={linePath(seg.pts)} fill="none" stroke={seg.positive ? green : red} strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" />
-          ))}
+                {segments.map((seg, i) => (
+                  <Path key={`line-${i}`} d={linePath(seg.pts)} fill="none" stroke={seg.positive ? green : red} strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" />
+                ))}
 
-          {data.map((d, i) => (
-            <Circle key={`dot-${i}`} cx={getX(i)} cy={getY(d.value)} r={i === 0 ? 0 : 2} fill={d.value >= 0.002 ? green : (d.value < 0 ? red : textColor)} stroke={isDark ? '#1C1C1E' : '#FFFFFF'} strokeWidth={0.5} />
-          ))}
-        </Svg>
-      )}
-    </View>
+                {data.map((d, i) => (
+                  <Circle key={`dot-${i}`} cx={getX(i)} cy={getY(d.value)} r={i === 0 ? 0 : 2} fill={d.value >= 0.002 ? green : (d.value < 0 ? red : textColor)} stroke={isDark ? '#1C1C1E' : '#FFFFFF'} strokeWidth={0.5} />
+                ))}
+
+                {/* Touchable hit areas for each data point */}
+                {data.map((d, i) => (
+                  <Circle
+                    key={`hit-${i}`}
+                    cx={getX(i)}
+                    cy={getY(d.value)}
+                    r={12}
+                    fill="transparent"
+                    onPress={() => {
+                      if (d.txType || i === 0) {
+                        setSelectedIdx(selectedIdx === i ? null : i);
+                      }
+                    }}
+                  />
+                ))}
+
+                {/* Highlight ring on selected point */}
+                {selectedIdx !== null && (
+                  <Circle
+                    cx={selX}
+                    cy={selY}
+                    r={5}
+                    fill="none"
+                    stroke={data[selectedIdx].value >= 0 ? green : red}
+                    strokeWidth={2}
+                    opacity={0.8}
+                  />
+                )}
+
+                {/* X-axis date labels */}
+                {data.length > 1 && (() => {
+                  const labelCount = Math.min(6, data.length);
+                  const step = Math.max(1, Math.floor((data.length - 1) / (labelCount - 1)));
+                  const labelIndices: number[] = [];
+                  for (let i = 0; i < data.length; i += step) {
+                    labelIndices.push(i);
+                  }
+                  // Always include last index
+                  if (labelIndices[labelIndices.length - 1] !== data.length - 1) {
+                    labelIndices[labelIndices.length - 1] = data.length - 1;
+                  }
+                  return labelIndices.map((idx) => {
+                    const pt = data[idx];
+                    if (!pt || !pt.date) return null;
+                    const parsed = dayjs(pt.date, ['MMM D, YYYY', 'YYYY-MM-DD', 'MMM DD, YYYY']);
+                    const label = parsed.isValid() ? parsed.format('MMM D') : pt.date.slice(0, 6);
+                    return (
+                      <SvgText
+                        key={`xlabel-${idx}`}
+                        x={getX(idx)}
+                        y={HEIGHT - 4}
+                        fill={textColor}
+                        fontSize={7}
+                        fontFamily="Inter_400Regular"
+                        textAnchor="middle"
+                        opacity={0.45}
+                      >
+                        {label}
+                      </SvgText>
+                    );
+                  });
+                })()}
+              </Svg>
+            </ScrollView>
+          )}
+        </View>
+
+        {/* Timeline overview bar */}
+        {containerWidth > 0 && data.length > 1 && (
+          <View style={{ marginTop: 4, height: TIMELINE_H }}>
+            <Svg width={containerWidth} height={TIMELINE_H}>
+              {/* Full data as a compressed line */}
+              {(() => {
+                const tVals = values;
+                const tMin = Math.min(...tVals, 0);
+                const tMax = Math.max(...tVals, 0);
+                const tRange = Math.max(tMax - tMin, 1);
+                const tX = (i: number) => (i / Math.max(tVals.length - 1, 1)) * containerWidth;
+                const tY = (v: number) => TIMELINE_H - ((v - tMin) / tRange) * (TIMELINE_H - 4) - 2;
+                const line = tVals.map((v, i) => `${i === 0 ? 'M' : 'L'} ${tX(i)} ${tY(v)}`).join(' ');
+                return (
+                  <>
+                    {/* Fill area under the line */}
+                    <Path
+                      d={`M 0 ${tY(0)} ${line} L ${tX(tVals.length - 1)} ${TIMELINE_H - 2} L 0 ${TIMELINE_H - 2} Z`}
+                      fill={green}
+                      opacity={0.08}
+                    />
+                    <Path d={line} fill="none" stroke={separatorColor} strokeWidth={1} opacity={0.4} />
+                  </>
+                );
+              })()}
+
+              {/* Visible region highlight */}
+              {(() => {
+                const totalW = expandedW;
+                if (totalW <= containerWidth) return null;
+                const visRatio = containerWidth / totalW;
+                const startRatio = scrollX / totalW;
+                const regW = visRatio * containerWidth;
+                const regX = startRatio * containerWidth;
+                return (
+                  <>
+                    <Path
+                      d={`M ${regX} 0 L ${regX + regW} 0 L ${regX + regW} ${TIMELINE_H} L ${regX} ${TIMELINE_H} Z`}
+                      fill={isDark ? '#FFFFFF' : '#1C1C1E'}
+                      opacity={0.08}
+                    />
+                    {/* Left/right dimmed regions */}
+                    {regX > 0 && (
+                      <Path
+                        d={`M 0 0 L ${regX} 0 L ${regX} ${TIMELINE_H} L 0 ${TIMELINE_H} Z`}
+                        fill="#000"
+                        opacity={isDark ? 0.2 : 0.06}
+                      />
+                    )}
+                    {regX + regW < containerWidth && (
+                      <Path
+                        d={`M ${regX + regW} 0 L ${containerWidth} 0 L ${containerWidth} ${TIMELINE_H} L ${regX + regW} ${TIMELINE_H} Z`}
+                        fill="#000"
+                        opacity={isDark ? 0.2 : 0.06}
+                      />
+                    )}
+                    {/* Border on visible region */}
+                    <Path
+                      d={`M ${regX} 0 L ${regX} ${TIMELINE_H}`}
+                      stroke={colors.textSecondary}
+                      strokeWidth={1}
+                      opacity={0.3}
+                    />
+                    <Path
+                      d={`M ${regX + regW} 0 L ${regX + regW} ${TIMELINE_H}`}
+                      stroke={colors.textSecondary}
+                      strokeWidth={1}
+                      opacity={0.3}
+                    />
+                  </>
+                );
+              })()}
+            </Svg>
+            {/* Draggable overlay for scrubbing — tap to jump, drag to scrub */}
+            <View
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+              onStartShouldSetResponder={() => true}
+              onMoveShouldSetResponder={() => true}
+              onResponderGrant={(e) => {
+                const locX = e.nativeEvent.locationX;
+                const targetRatio = locX / containerWidth;
+                const targetScroll = targetRatio * expandedW - containerWidth / 2;
+                chartScrollRef.current?.scrollTo({ x: Math.max(0, Math.min(targetScroll, expandedW - containerWidth)), animated: false });
+              }}
+              onResponderMove={(e) => {
+                const locX = e.nativeEvent.locationX;
+                const targetRatio = locX / containerWidth;
+                const targetScroll = targetRatio * expandedW - containerWidth / 2;
+                chartScrollRef.current?.scrollTo({ x: Math.max(0, Math.min(targetScroll, expandedW - containerWidth)), animated: false });
+              }}
+            />
+          </View>
+        )}
+
+        {/* Floating tooltip */}
+        {selPt && selPt.txType && (
+          <>
+            {/* Full-screen backdrop — tap anywhere to dismiss */}
+            <Pressable onPress={dismissTooltip} style={{ position: 'absolute', top: -1000, left: -1000, right: -1000, bottom: -1000, zIndex: 200 }} />
+            {/* Tooltip card above backdrop */}
+            <View pointerEvents="box-none" style={{ position: 'absolute', top: tooltipAbove ? selY - 106 : selY + 12, left: Math.max(4, Math.min(selX - scrollX - 80, containerWidth - 168)), zIndex: 201 }}>
+              {/* Arrow: top when below point, bottom when above */}
+              {!tooltipAbove && (
+                <View
+                  style={{
+                    alignSelf: 'center',
+                    width: 0, height: 0,
+                    borderLeftWidth: 6, borderRightWidth: 6,
+                    borderLeftColor: 'transparent', borderRightColor: 'transparent',
+                    borderBottomWidth: 6,
+                    borderBottomColor: isDark ? '#2C2C2E' : '#FFFFFF',
+                  }}
+                />
+              )}
+              <View style={[styles.tooltipCard, { width: 164, backgroundColor: isDark ? '#2C2C2E' : '#FFFFFF' }]}>
+                <Text style={[styles.tooltipDate, { color: colors.textSecondary }]}>
+                  {selPt.date || ''}
+                </Text>
+                {selPt.name && (
+                  <Text style={[typography.bodySmall, { color: colors.text, fontSize: 10, marginTop: 2 }]} numberOfLines={1}>
+                    {selPt.name}
+                  </Text>
+                )}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
+                  {selPt.categoryColor && (
+                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: selPt.categoryColor }} />
+                  )}
+                  <Text style={[typography.bodySmall, { color: colors.textSecondary, fontSize: 10 }]} numberOfLines={1}>
+                    {selPt.categoryName || 'Starting balance'}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                  <Text
+                    style={[
+                      styles.tooltipAmount,
+                      {
+                        color: selPt.txType === 'income' ? colors.green : colors.red,
+                      },
+                    ]}
+                  >
+                    {selPt.txType === 'income' ? '+' : '-'}Rs {Math.abs(selPt.amount || 0).toLocaleString()}
+                  </Text>
+                  <Text style={[styles.tooltipBalance, { color: colors.textSecondary }]}>
+                    Bal: Rs {selPt.value.toLocaleString()}
+                  </Text>
+                </View>
+                <Pressable onPress={dismissTooltip} style={{ position: 'absolute', top: 4, right: 6 }}>
+                  <Text style={[typography.caption, { color: colors.textTertiary, fontSize: 10 }]}>✕</Text>
+                </Pressable>
+              </View>
+              {/* Arrow at bottom when tooltip sits above the point */}
+              {tooltipAbove && (
+                <View
+                  style={{
+                    alignSelf: 'center',
+                    width: 0, height: 0,
+                    borderLeftWidth: 6, borderRightWidth: 6,
+                    borderLeftColor: 'transparent', borderRightColor: 'transparent',
+                    borderTopWidth: 6,
+                    borderTopColor: isDark ? '#2C2C2E' : '#FFFFFF',
+                  }}
+                />
+              )}
+            </View>
+          </>
+        )}
+      </View>
+    </GestureDetector>
   );
 }
 
@@ -143,6 +436,7 @@ function SpendingHeatmap({
 }) {
   const scrollRef = React.useRef<ScrollView>(null);
   const [containerWidth, setContainerWidth] = useState(0);
+  const [selectedCell, setSelectedCell] = useState<{ date: string; income: number; expense: number; txs: any[] } | null>(null);
 
   const daysToShow = activeRange === 'W' ? 7 : (activeRange === 'M' ? 30 : (activeRange === 'Y' ? 364 : 364)); // 1 year max for heatmap
   const weeksToShow = Math.ceil(daysToShow / 7);
@@ -151,15 +445,16 @@ function SpendingHeatmap({
   const startDate = endDate.subtract(weeksToShow * 7 - 1, 'day').startOf('week');
 
   const { dailyActivity, maxIncome, maxExpense } = useMemo(() => {
-    const map: Record<string, { income: number; expense: number }> = {};
+    const map: Record<string, { income: number; expense: number; txs: any[] }> = {};
     let maxI = 1, maxE = 1;
     transactions.forEach(tx => {
       if (tx.date) {
         const parsed = dayjs(tx.date, ['YYYY-MM-DD', 'MMM D, YYYY', 'MMM DD, YYYY'], true);
         if (parsed.isValid()) {
           const d = parsed.format('YYYY-MM-DD');
-          if (!map[d]) map[d] = { income: 0, expense: 0 };
+          if (!map[d]) map[d] = { income: 0, expense: 0, txs: [] };
           const amt = Number(tx.amount) || 0;
+          map[d].txs.push(tx);
           if (tx.type === 'income') {
             map[d].income += amt;
             if (map[d].income > maxI) maxI = map[d].income;
@@ -197,6 +492,7 @@ function SpendingHeatmap({
 
   const gap = 3;
   const cellSize = 12;
+  const dismissCell = useCallback(() => setSelectedCell(null), []);
 
   return (
     <View
@@ -206,81 +502,272 @@ function SpendingHeatmap({
         <Text style={[typography.headingMedium, { color: colors.text, fontSize: 16 }]}>Financial Activity Heatmap</Text>
       </View>
 
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        onContentSizeChange={(w) => {
-          // Auto-scroll to the end (today) on load or range change
-          if (w > 0) scrollRef.current?.scrollTo({ x: w, animated: false });
-        }}
-      >
-        <View style={{ flexDirection: 'row', gap }}>
-          {grid.map((week, wIdx) => (
-            <View key={wIdx} style={{ gap }}>
-              {week.map((day, dIdx) => {
-                if (!day) return <View key={dIdx} style={{ width: cellSize, height: cellSize }} />;
+      {/* Relative container for grid + floating tooltip */}
+      <View style={{ position: 'relative' }}>
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          onContentSizeChange={(w) => {
+            // Auto-scroll to the end (today) on load or range change
+            if (w > 0) scrollRef.current?.scrollTo({ x: w, animated: false });
+          }}
+        >
+          <View style={{ flexDirection: 'row', gap }}>
+            {grid.map((week, wIdx) => (
+              <View key={wIdx} style={{ gap }}>
+                {week.map((day, dIdx) => {
+                  if (!day) return <View key={dIdx} style={{ width: cellSize, height: cellSize }} />;
 
-                const { income, expense } = day.activity;
-                const isIncome = income > 0;
-                const isExpense = expense > 0;
+                  const { income, expense } = day.activity;
+                  const isIncome = income > 0;
+                  const isExpense = expense > 0;
 
-                let color = isDark ? '#2C2C2E' : '#E5E5EA';
-                let ratio = 0;
-                if (isIncome) {
-                  color = colors.green;
-                  ratio = income / maxIncome;
-                } else if (isExpense) {
-                  color = colors.red;
-                  ratio = expense / maxExpense;
-                }
+                  let color = isDark ? '#2C2C2E' : '#E5E5EA';
+                  let ratio = 0;
+                  if (isIncome) {
+                    color = colors.green;
+                    ratio = income / maxIncome;
+                  } else if (isExpense) {
+                    color = colors.red;
+                    ratio = expense / maxExpense;
+                  }
 
-                const opacity = (isIncome || isExpense)
-                  ? 0.25 + (Math.min(ratio, 1) * 0.75)
-                  : 1.0;
+                  const opacity = (isIncome || isExpense)
+                    ? 0.25 + (Math.min(ratio, 1) * 0.75)
+                    : 1.0;
 
-                return (
-                  <View
-                    key={dIdx}
-                    style={{
-                      width: cellSize,
-                      height: cellSize,
-                      borderRadius: 2,
-                      backgroundColor: color,
-                      opacity
-                    }}
-                  />
-                );
-              })}
+                  return (
+                    <Pressable
+                      key={dIdx}
+                      onPress={() => {
+                        if (selectedCell?.date === day.date) {
+                          setSelectedCell(null);
+                        } else if (isIncome || isExpense) {
+                          setSelectedCell({ date: day.date, income, expense, txs: day.activity.txs });
+                        } else {
+                          setSelectedCell(null);
+                        }
+                      }}
+                      style={{
+                        width: cellSize,
+                        height: cellSize,
+                        borderRadius: 2,
+                        backgroundColor: color,
+                        opacity: selectedCell?.date === day.date ? 1 : opacity,
+                        borderWidth: selectedCell?.date === day.date ? 1.5 : 0,
+                        borderColor: isIncome ? colors.green : (isExpense ? colors.red : 'transparent'),
+                      }}
+                    />
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+
+        {/* Floating tooltip over heatmap — full-screen backdrop + card */}
+        {selectedCell && (
+          <>
+            <Pressable onPress={dismissCell} style={{ position: 'absolute', top: -1000, left: -1000, right: -1000, bottom: -1000, zIndex: 200 }} />
+            <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', zIndex: 201 }}>
+              <View style={[styles.tooltipCard, {
+                width: 200,
+                backgroundColor: isDark ? '#2C2C2E' : '#FFFFFF',
+              }]}>
+                <Text style={[styles.tooltipDate, { color: colors.textSecondary, marginBottom: 4 }]}>
+                  {dayjs(selectedCell.date).format('dddd, MMM D, YYYY')}
+                </Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 12, marginBottom: 4 }}>
+                  {selectedCell.income > 0 && (
+                    <Text style={[styles.tooltipAmount, { color: colors.green, fontSize: 11 }]}>+Rs {selectedCell.income.toLocaleString()}</Text>
+                  )}
+                  {selectedCell.expense > 0 && (
+                    <Text style={[styles.tooltipAmount, { color: colors.red, fontSize: 11 }]}>-Rs {selectedCell.expense.toLocaleString()}</Text>
+                  )}
+                </View>
+                {selectedCell.txs && selectedCell.txs.length > 0 && (
+                  <View style={{ borderTopWidth: 0.5, borderTopColor: colors.separator, paddingTop: 4 }}>
+                    <ScrollView
+                      style={{ maxHeight: 110 }}
+                      showsVerticalScrollIndicator={true}
+                      nestedScrollEnabled
+                      contentContainerStyle={{ paddingRight: 6 }}
+                    >
+                      {selectedCell.txs.map((tx: any, i: number) => (
+                        <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: i < selectedCell.txs.length - 1 ? 5 : 0 }}>
+                          <Text style={[typography.bodySmall, { color: colors.text, fontSize: 10, flexShrink: 1, marginRight: 6 }]} numberOfLines={1}>
+                            {tx.name}
+                          </Text>
+                          <Text style={[typography.caption, { color: tx.type === 'income' ? colors.green : colors.red, fontSize: 10, fontWeight: '600' }]}>
+                            {tx.type === 'income' ? '+' : '-'}Rs {Number(tx.amount).toLocaleString()}
+                          </Text>
+                        </View>
+                      ))}
+                    </ScrollView>
+                  </View>
+                )}
+                <Pressable onPress={dismissCell} style={{ position: 'absolute', top: 6, right: 8 }}>
+                  <Text style={[typography.caption, { color: colors.textTertiary, fontSize: 11 }]}>✕</Text>
+                </Pressable>
+              </View>
             </View>
-          ))}
-        </View>
-      </ScrollView>
+          </>
+        )}
+      </View>
 
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12, justifyContent: 'flex-end', gap: 10 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Text style={[typography.caption, { color: colors.textSecondary, fontSize: 9 }]}>Spent</Text>
-          <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: colors.red, opacity: 0.8 }} />
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Text style={[typography.caption, { color: colors.textSecondary, fontSize: 9 }]}>Received</Text>
-          <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: colors.green, opacity: 0.8 }} />
-        </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12, justifyContent: 'flex-end', gap: 6 }}>
+        <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: colors.red, opacity: 0.8 }} />
+        <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: colors.green, opacity: 0.8 }} />
       </View>
     </View>
   );
 }
 
+// ─── Duration Filter (Buttons) ────────────────────────────────────────────
+const DURATION_OPTIONS = [
+  { key: 'W' as const, label: '7D' },
+  { key: 'M' as const, label: '30D' },
+  { key: 'Y' as const, label: '1Y' },
+  { key: 'A' as const, label: '∞' },
+];
+
+function DurationFilter({ value, onChange, isDark, colors }: {
+  value: 'W' | 'M' | 'Y' | 'A';
+  onChange: (v: 'W' | 'M' | 'Y' | 'A') => void;
+  isDark: boolean;
+  colors: any;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 4 }}>
+      {DURATION_OPTIONS.map(opt => {
+        const isActive = value === opt.key;
+        return (
+          <TouchableOpacity
+            key={opt.key}
+            onPress={() => onChange(opt.key)}
+            activeOpacity={0.7}
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              borderRadius: 100,
+              backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7',
+              borderWidth: 1,
+              borderColor: isActive ? colors.accent : 'transparent',
+            }}
+          >
+            <Text style={{
+              fontSize: 11,
+              fontFamily: isActive ? 'Inter_600SemiBold' : 'Inter_500Medium',
+              color: isActive ? colors.accent : colors.textSecondary,
+            }}>
+              {opt.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+// ─── Zoom Slider ───────────────────────────────────────────────────────────
+function ZoomSlider({ zoomLevel, setZoomLevel, isDark, colors }: { zoomLevel: number; setZoomLevel: (z: number) => void; isDark: boolean; colors: any }) {
+  const trackW = useRef(0);
+  const ZOOM_MIN = 0.3;
+  const ZOOM_MAX = 2;
+
+  const ratio = (zoomLevel - ZOOM_MIN) / (ZOOM_MAX - ZOOM_MIN);
+
+  const zoomFromTouch = useCallback((locX: number) => {
+    if (trackW.current <= 0) return zoomLevel;
+    const r = Math.max(0, Math.min(1, locX / trackW.current));
+    return Math.round((ZOOM_MIN + r * (ZOOM_MAX - ZOOM_MIN)) * 10) / 10;
+  }, [zoomLevel]);
+
+  return (
+    <View style={{ width: 100, height: 24, flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 2 }}>
+      {/* Track and thumb — fills remaining space */}
+      <View style={{ flex: 1, height: 24, justifyContent: 'center' }}
+        onLayout={(e) => { trackW.current = e.nativeEvent.layout.width; }}
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderGrant={(e) => setZoomLevel(zoomFromTouch(e.nativeEvent.locationX))}
+        onResponderMove={(e) => setZoomLevel(zoomFromTouch(e.nativeEvent.locationX))}
+      >
+        {/* Track bg */}
+        <View style={{ height: 2, borderRadius: 1, backgroundColor: isDark ? '#3A3A3C' : '#C7C7CC', overflow: 'hidden' }}>
+          {/* Track fill */}
+          <View style={{ width: `${ratio * 100}%` as any, height: 2, borderRadius: 1, backgroundColor: colors.textSecondary }} />
+        </View>
+        {/* Thumb */}
+        <View pointerEvents="none" style={{
+          position: 'absolute',
+          left: `${ratio * 100}%` as any,
+          width: 12, height: 12, borderRadius: 6,
+          backgroundColor: isDark ? '#FFFFFF' : '#1C1C1E',
+          marginLeft: -6,
+          top: 6,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.2,
+          shadowRadius: 2,
+          elevation: 2,
+        }} />
+      </View>
+      {/* Label — in flex flow */}
+      <Text style={[typography.caption, { color: colors.textTertiary, fontSize: 9, width: 24, textAlign: 'right' }]}>
+        {zoomLevel.toFixed(1)}x
+      </Text>
+    </View>
+  );
+}
+
+
 export default function ActivitiesScreen() {
-  const { transactions } = useTransactions();
+  const { chartTransactions: transactions } = useTransactions();
   const { isDark, colors } = useThemeStore();
+  // Duration range: 7D, 30D, 1Y, or All
   const [activeRange, setActiveRange] = useState<'W' | 'M' | 'Y' | 'A'>('M');
   const [pinnedHeaderH, setPinnedHeaderH] = useState(130);
+  const [selectedCatType, setSelectedCatType] = useState<'income' | 'expense' | null>(null);
+  const [selectedCatName, setSelectedCatName] = useState<string | null>(null);
+  const [hiddenCategories, setHiddenCategories] = useState<Set<string>>(new Set());
+  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1);
 
   const onPinnedLayout = React.useCallback((event: any) => {
     const { height } = event.nativeEvent.layout;
     if (height > 0) setPinnedHeaderH(height);
+  }, []);
+
+  // All unique category names + colors for the filter bar
+  const allCategoryNames = useMemo(() => {
+    const names = new Set<string>();
+    transactions.forEach((tx: any) => {
+      if (tx.categoryName && tx.categoryName !== 'From Notifications') {
+        names.add(tx.categoryName);
+      }
+    });
+    return Array.from(names).sort();
+  }, [transactions]);
+
+  const categoryColors = useMemo(() => {
+    const map: Record<string, string> = {};
+    transactions.forEach((tx: any) => {
+      if (tx.categoryName && tx.categoryColor && !map[tx.categoryName]) {
+        map[tx.categoryName] = tx.categoryColor;
+      }
+    });
+    return map;
+  }, [transactions]);
+
+  const toggleCategoryFilter = useCallback((name: string) => {
+    setHiddenCategories(prev => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
   }, []);
 
   const chartData = useMemo(() => {
@@ -291,6 +778,9 @@ export default function ActivitiesScreen() {
     const filtered = withIdx.filter(item => {
       const tx = item.tx;
       if (!tx.date || isNaN(Number(tx.amount))) return false;
+
+      // Exclude hidden categories
+      if (hiddenCategories.size > 0 && hiddenCategories.has(tx.categoryName)) return false;
 
       const parsed = dayjs(tx.date, ['YYYY-MM-DD', 'MMM D, YYYY', 'MMM DD, YYYY'], true);
       if (!parsed.isValid()) return false;
@@ -308,16 +798,25 @@ export default function ActivitiesScreen() {
       return b.index - a.index;
     }).map(i => i.tx);
 
-    const balancePoints: ChartPoint[] = [{ value: 0 }];
+    const balancePoints: ChartPoint[] = [{ value: 0, label: 'Start', date: sorted[0]?.date || '', txType: undefined, categoryName: 'Starting Balance', amount: 0 }];
     let running = 0;
     sorted.forEach((tx) => {
       const val = Number(tx.amount) || 0;
       running += tx.type === 'income' ? val : -val;
-      balancePoints.push({ value: running });
+      const parsed = dayjs(tx.date, ['YYYY-MM-DD', 'MMM D, YYYY', 'MMM DD, YYYY']);
+      balancePoints.push({
+        value: running,
+        name: tx.name,
+        date: parsed.isValid() ? parsed.format('MMM D, YYYY') : tx.date,
+        txType: tx.type,
+        categoryName: tx.categoryName === 'From Notifications' ? 'Uncategorized' : tx.categoryName,
+        categoryColor: tx.categoryColor,
+        amount: val,
+      });
     });
 
     return { balancePoints, filteredTransactions: filtered.map(i => i.tx) };
-  }, [transactions, activeRange]);
+  }, [transactions, activeRange, hiddenCategories]);
 
   const categorizedData = useMemo(() => {
     const expenses: Record<string, { value: number; color: string }> = {};
@@ -356,34 +855,70 @@ export default function ActivitiesScreen() {
     return { expense: formatData(expenses, totalExpense), income: formatData(incomes, totalIncome) };
   }, [chartData.filteredTransactions, colors.red, colors.green]);
 
-  const splitAmount = (amt: number) => {
-    const s = amt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const [whole, dec] = s.split('.');
-    return { whole, dec };
-  };
+  // Filtered transactions for selected pie chart category
+  const selectedCatTransactions = useMemo(() => {
+    if (!selectedCatName || !selectedCatType || !chartData.filteredTransactions) return [];
+    return chartData.filteredTransactions.filter((tx: any) => {
+      const displayName = tx.categoryName === 'From Notifications' ? 'Uncategorized' : tx.categoryName;
+      return displayName === selectedCatName && tx.type === selectedCatType;
+    }).sort((a: any, b: any) => {
+      const da = dayjs(a.date, ['YYYY-MM-DD', 'MMM D, YYYY', 'MMM DD, YYYY']);
+      const db = dayjs(b.date, ['YYYY-MM-DD', 'MMM D, YYYY', 'MMM DD, YYYY']);
+      return db.valueOf() - da.valueOf();
+    });
+  }, [selectedCatName, selectedCatType, chartData.filteredTransactions]);
 
-  const totalInc = splitAmount(categorizedData.income.total);
-  const totalExp = splitAmount(categorizedData.expense.total);
+  const selectedCatColor = useMemo(() => {
+    if (!selectedCatName || !selectedCatType) return colors.text;
+    const items = selectedCatType === 'income' ? categorizedData.income.items : categorizedData.expense.items;
+    const found = items.find((i: any) => i.label === selectedCatName);
+    return found?.color || colors.text;
+  }, [selectedCatName, selectedCatType, categorizedData]);
 
   const CategoryChartBlock = ({ data, type, style }: { data: any; type: 'income' | 'expense'; style?: any }) => {
     if (data.items.length === 0) return <View style={[styles.chartCard, style]}><View style={styles.emptyContainerSmall}><Text style={[typography.body, { color: colors.textSecondary, fontSize: 12 }]}>No {type}s.</Text></View></View>;
     return (
       <View style={[styles.chartCard, style]}>
         <View style={{ alignItems: 'center' }}>
-          <PieChart donut showGradient isAnimated={false} radius={60} innerRadius={48} innerCircleColor={colors.bg} data={data.donutData} centerLabelComponent={() => (
-            <View style={{ alignItems: 'center' }}>
-              <Text style={[typography.bodySmall, { color: colors.textSecondary, fontSize: 9 }]}>{type === 'income' ? 'Earned' : 'Spent'}</Text>
-              <Text style={[typography.statAmount, { color: colors.text, fontSize: 12 }]}>Rs {data.total.toFixed(0)}</Text>
-            </View>
-          )} />
+          <PieChart
+            donut
+            showGradient
+            isAnimated={false}
+            radius={60}
+            innerRadius={48}
+            innerCircleColor={colors.bg}
+            data={data.donutData}
+            onPress={(item: any, idx: number) => {
+              setSelectedCatType(selectedCatType === type && selectedCatName === item.label ? null : type);
+              setSelectedCatName(selectedCatType === type && selectedCatName === item.label ? null : item.label);
+            }}
+            centerLabelComponent={() => (
+              <View style={{ alignItems: 'center' }}>
+                <Text style={[typography.bodySmall, { color: colors.textSecondary, fontSize: 9 }]}>{type === 'income' ? 'Earned' : 'Spent'}</Text>
+                <Text style={[typography.statAmount, { color: colors.text, fontSize: 12 }]}>Rs {data.total.toFixed(0)}</Text>
+              </View>
+            )}
+          />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 4, gap: 2 }} style={{ marginTop: 5 }}>
           {data.items.map((item: any, index: number) => (
-            <View key={index} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: "centre", backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7', paddingHorizontal: 4, paddingVertical: 4, borderRadius: 16 }}>
+            <Pressable
+              key={index}
+              onPress={() => {
+                setSelectedCatType(selectedCatType === type && selectedCatName === item.label ? null : type);
+                setSelectedCatName(selectedCatType === type && selectedCatName === item.label ? null : item.label);
+              }}
+              style={{
+                flexDirection: 'row', alignItems: 'center', backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7',
+                paddingHorizontal: 6, paddingVertical: 5, borderRadius: 16,
+                borderWidth: selectedCatName === item.label && selectedCatType === type ? 1.5 : 0,
+                borderColor: item.color,
+              }}
+            >
               <View style={{ backgroundColor: item.color, width: 6, height: 6, borderRadius: 3, marginRight: 4 }} />
               <Text style={[typography.caption, { color: colors.text, fontSize: 10, marginRight: 4 }]} numberOfLines={1}>{item.label}</Text>
               <Text style={[typography.caption, { color: colors.textSecondary, fontSize: 10, fontWeight: 'bold' }]}>{item.percentage}%</Text>
-            </View>
+            </Pressable>
           ))}
         </ScrollView>
       </View>
@@ -401,36 +936,30 @@ export default function ActivitiesScreen() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={[typography.headingLarge, { fontSize: 28, lineHeight: 34, color: colors.text }]}>Activities</Text>
 
-              <View style={{ flexDirection: 'row', backgroundColor: isDark ? '#1C1C1E' : '#E5E5EA', borderRadius: 14, padding: 3 }}>
-                {[{ k: 'W', l: '7D' }, { k: 'M', l: '30D' }, { k: 'Y', l: '1Y' }, { k: 'A', l: 'All' }].map(f => (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {/* Duration filter buttons */}
+                <DurationFilter
+                  value={activeRange}
+                  onChange={setActiveRange}
+                  isDark={isDark}
+                  colors={colors}
+                />
+                {/* Category filter icon */}
+                {allCategoryNames.length > 0 && (
                   <TouchableOpacity
-                    key={f.k}
+                    onPress={() => setCategoryDropdownOpen(o => !o)}
                     activeOpacity={0.7}
-                    onPress={() => setActiveRange(f.k as any)}
                     style={{
-                      paddingHorizontal: 14,
-                      paddingVertical: 7,
-                      borderRadius: 11,
-                      backgroundColor: activeRange === f.k ? (isDark ? '#2C2C2E' : '#FFFFFF') : 'transparent',
-                      justifyContent: 'center',
-                      alignItems: 'center',
+                      width: 28, height: 28, borderRadius: 14,
+                      justifyContent: 'center', alignItems: 'center',
+                      backgroundColor: hiddenCategories.size > 0 ? colors.accent + '30' : 'transparent',
+                      borderColor: hiddenCategories.size > 0 ? colors.accent : colors.border,
+                      borderWidth: 1,
                     }}
                   >
-                    <Text
-                      style={[
-                        typography.caption,
-                        {
-                          color: activeRange === f.k ? colors.text : colors.textSecondary,
-                          fontSize: 12,
-                          fontFamily: activeRange === f.k ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                          fontWeight: activeRange === f.k ? '600' : '400'
-                        }
-                      ]}
-                    >
-                      {f.l}
-                    </Text>
+                    <Ionicons name="funnel-outline" size={13} color={hiddenCategories.size > 0 ? colors.accent : colors.textSecondary} />
                   </TouchableOpacity>
-                ))}
+                )}
               </View>
             </View>
           </View>
@@ -442,45 +971,163 @@ export default function ActivitiesScreen() {
         showsVerticalScrollIndicator={false}
       >
 
-        <View style={[styles.summaryContainerSmall, { marginTop: 4, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 5 }]}>
-          <View style={styles.statBoxCompact}>
-            <Text style={styles.statLabelSmall}>{activeRange === 'A' ? 'Total Income' : 'Period Income'}</Text>
-            <View style={styles.statValueLine}>
-              <Text style={[styles.statInt, { color: colors.text }]}>{totalInc.whole}</Text>
-              <Text style={[styles.statDec, { color: colors.textTertiary }]}>.{totalInc.dec}</Text>
+        {/* Category filter dropdown overlay */}
+        {categoryDropdownOpen && allCategoryNames.length > 0 && (
+          <View style={{ position: 'relative', height: 0, zIndex: 50 }}>
+            <Pressable onPress={() => setCategoryDropdownOpen(false)} style={{ position: 'absolute', top: -1000, left: -1000, right: -1000, bottom: -1000 }} />
+            <View style={{
+              position: 'absolute', top: 0, right: 0,
+              backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
+              borderRadius: 12,
+              borderWidth: 0.5,
+              borderColor: colors.separator,
+              paddingVertical: 4,
+              minWidth: 170,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: isDark ? 0.3 : 0.15,
+              shadowRadius: 12,
+              elevation: 10,
+            }}>
+              <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled>
+                {allCategoryNames.map(name => {
+                  const hidden = hiddenCategories.has(name);
+                  return (
+                    <Pressable
+                      key={name}
+                      onPress={() => toggleCategoryFilter(name)}
+                      style={{
+                        flexDirection: 'row', alignItems: 'center', gap: 8,
+                        paddingHorizontal: 12, paddingVertical: 8,
+                        opacity: hidden ? 0.5 : 1,
+                      }}
+                    >
+                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: categoryColors[name] || colors.text }} />
+                      <Text style={[typography.caption, {
+                        flex: 1,
+                        color: hidden ? colors.textTertiary : colors.text,
+                        fontSize: 12,
+                        fontFamily: hidden ? 'Inter_400Regular' : 'Inter_500Medium',
+                        textDecorationLine: hidden ? 'line-through' : 'none',
+                      }]} numberOfLines={1}>
+                        {name}
+                      </Text>
+                      <Ionicons
+                        name={hidden ? 'eye-off-outline' : 'eye-outline'}
+                        size={14}
+                        color={hidden ? colors.textTertiary : colors.textSecondary}
+                      />
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
             </View>
           </View>
-          <View style={[styles.vDivider, { backgroundColor: colors.separator, width: 1 }]} />
-          <View style={styles.statBoxCompact}>
-            <Text style={styles.statLabelSmall}>{activeRange === 'A' ? 'Total Expense' : 'Period Expense'}</Text>
-            <View style={styles.statValueLine}>
-              <Text style={[styles.statInt, { color: colors.text }]}>{totalExp.whole}</Text>
-              <Text style={[styles.statDec, { color: colors.textTertiary }]}>.{totalExp.dec}</Text>
-            </View>
+        )}
+
+        {/* Pie charts with floating tooltip */}
+        <View style={{ position: 'relative' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+            <CategoryChartBlock style={{ flex: 1, padding: 4 }} data={categorizedData.income} type="income" />
+            <CategoryChartBlock style={{ flex: 1, padding: 4 }} data={categorizedData.expense} type="expense" />
           </View>
+
+          {/* Floating tooltip over pie charts — full-screen backdrop + card */}
+          {selectedCatName && selectedCatTransactions.length > 0 && (
+            <>
+              <Pressable onPress={() => { setSelectedCatName(null); setSelectedCatType(null); }} style={{ position: 'absolute', top: -1000, left: -1000, right: -1000, bottom: -1000, zIndex: 200 }} />
+              <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', zIndex: 9999999999 }}>
+                <View style={[styles.tooltipCard, {
+                  width: 220,
+                  backgroundColor: isDark ? '#2C2C2E' : '#FFFFFF',
+                }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: selectedCatColor }} />
+                    <Text style={[typography.headingMedium, { color: colors.text, fontSize: 14, flex: 1 }]} numberOfLines={1}>
+                      {selectedCatName}
+                    </Text>
+                    <Text style={[typography.caption, { color: colors.textSecondary, fontSize: 10 }]}>
+                      {selectedCatTransactions.length} txns
+                    </Text>
+                    <Pressable onPress={() => { setSelectedCatName(null); setSelectedCatType(null); }}>
+                      <Text style={[typography.caption, { color: colors.textTertiary, fontSize: 12 }]}>✕</Text>
+                    </Pressable>
+                  </View>
+                  <Text style={[styles.tooltipAmount, { color: selectedCatType === 'income' ? colors.green : colors.red, fontSize: 12, marginBottom: 4 }]}>
+                    {selectedCatType === 'income' ? '+' : '-'}Rs {selectedCatTransactions.reduce((s: number, tx: any) => s + Number(tx.amount), 0).toLocaleString()}
+                  </Text>
+                  <View style={{ borderTopWidth: 0.5, borderTopColor: colors.separator, paddingTop: 4 }}>
+                    <ScrollView
+                      style={{ maxHeight: 100 }}
+                      showsVerticalScrollIndicator={true}
+                      nestedScrollEnabled
+                      contentContainerStyle={{ paddingRight: 6 }}
+                    >
+                      {selectedCatTransactions.map((tx: any, i: number) => {
+                        const parsed = dayjs(tx.date, ['YYYY-MM-DD', 'MMM D, YYYY', 'MMM DD, YYYY']);
+                        const displayDate = parsed.isValid() ? parsed.format('MMM D') : tx.date;
+                        return (
+                          <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: i < selectedCatTransactions.length - 1 ? 5 : 0 }}>
+                            <View style={{ flex: 1, marginRight: 8 }}>
+                              <Text style={[typography.bodySmall, { color: colors.text, fontSize: 10 }]} numberOfLines={1}>
+                                {tx.name || 'Untitled'}
+                              </Text>
+                              <Text style={[typography.caption, { color: colors.textSecondary, fontSize: 8 }]}>
+                                {displayDate}
+                              </Text>
+                            </View>
+                            <Text style={[typography.caption, { color: tx.type === 'income' ? colors.green : colors.red, fontSize: 10, fontWeight: '600' }]}>
+                              {tx.type === 'income' ? '+' : '-'}Rs {Number(tx.amount).toLocaleString()}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                </View>
+              </View>
+            </>
+          )}
         </View>
 
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 0 }}>
-          <CategoryChartBlock style={{ flex: 1, padding: 4 }} data={categorizedData.income} type="income" />
-          <CategoryChartBlock style={{ flex: 1, padding: 4 }} data={categorizedData.expense} type="expense" />
-        </View>
 
         <View style={{ marginTop: 10, paddingHorizontal: 5 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text style={[typography.headingMedium, { color: colors.text, fontSize: 16 }]}>Cash Flow</Text>
+              {chartData.balancePoints.length > 1 && (() => {
+                const firstVal = chartData.balancePoints[0].value;
+                const lastVal = chartData.balancePoints[chartData.balancePoints.length - 1].value;
+                const net = lastVal - firstVal;
+                const isPositive = net >= 0;
+                return (
+                  <Text style={[typography.caption, {
+                    color: isPositive ? colors.green : colors.red,
+                    fontSize: 11,
+                    fontFamily: 'Inter_600SemiBold',
+                    backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7',
+                    paddingHorizontal: 6,
+                    paddingVertical: 2,
+                    borderRadius: 6,
+                    overflow: 'hidden',
+                  }]}>
+                    {isPositive ? '+' : '-'}Rs {Math.abs(net).toLocaleString()}
+                  </Text>
+                );
+              })()}
             </View>
+            <ZoomSlider zoomLevel={zoomLevel} setZoomLevel={setZoomLevel} isDark={isDark} colors={colors} />
           </View>
 
           {chartData.balancePoints.length > 1 ? (
-            <BicolorAreaChart data={chartData.balancePoints} green={colors.green} red={colors.red} textColor={colors.textSecondary} separatorColor={colors.separator} isDark={isDark} />
+            <BicolorAreaChart data={chartData.balancePoints} green={colors.green} red={colors.red} textColor={colors.textSecondary} separatorColor={colors.separator} isDark={isDark} colors={colors} zoomLevel={zoomLevel} onZoomChange={setZoomLevel} />
           ) : (
             <View style={[styles.emptyContainer, { height: 100 }]}><Text style={[typography.body, { color: colors.textSecondary, fontSize: 12 }]}>No transactions found for this period.</Text></View>
           )}
         </View>
 
         <View style={{ marginTop: -8 }}>
-          <SpendingHeatmap transactions={transactions} colors={colors} isDark={isDark} activeRange={activeRange} />
+          <SpendingHeatmap transactions={chartData.filteredTransactions} colors={colors} isDark={isDark} activeRange={activeRange} />
         </View>
       </ScrollView>
     </View>
@@ -495,14 +1142,40 @@ const styles = StyleSheet.create({
   emptyContainer: { height: 100, justifyContent: 'center', alignItems: 'center', width: '100%' },
   emptyContainerSmall: { height: 80, justifyContent: 'center', alignItems: 'center', width: '100%' },
 
-  // Summary Stats
-  summaryContainerSmall: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, marginBottom: 0 },
-  vDivider: { width: 1, height: 40, marginHorizontal: 12 },
-  statBoxCompact: { flex: 1, alignItems: 'center' },
-  statLabelSmall: { fontFamily: 'Inter_400Regular', fontSize: 13, color: '#8E8E93', letterSpacing: -0.2, marginBottom: -2, textAlign: 'center' },
-  statValueLine: { flexDirection: 'row', alignItems: 'baseline' },
-  statInt: { fontFamily: 'Inter_700Bold', fontSize: 32, fontWeight: '700', letterSpacing: -1, lineHeight: 38 },
-  statDec: { fontFamily: 'Inter_400Regular', fontSize: 16, letterSpacing: -0.1, lineHeight: 38, marginLeft: 1 },
   pinnedHeader: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 100 },
   headerContentPadded: { paddingHorizontal: 16, paddingBottom: 15, paddingTop: Platform.OS === 'web' ? 10 : 0 },
+
+  // Floating tooltip
+  tooltipCard: {
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 8,
+    width: '100%',
+  },
+  tooltipDate: {
+    fontSize: 9,
+    fontFamily: 'Inter_400Regular',
+    letterSpacing: 0.2,
+    textTransform: 'uppercase',
+  },
+  tooltipCategory: {
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
+    flexShrink: 1,
+  },
+  tooltipAmount: {
+    fontSize: 13,
+    fontFamily: 'Inter_700Bold',
+    letterSpacing: -0.3,
+  },
+  tooltipBalance: {
+    fontSize: 10,
+    fontFamily: 'Inter_500Medium',
+    letterSpacing: -0.2,
+  },
 });
