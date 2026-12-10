@@ -3,8 +3,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import {
-  Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   StatusBar,
@@ -14,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { FormHeader } from '../components/form-header';
+import { BottomSheet } from '../components/ui/bottom-sheet';
 
 import { Category, useCategories } from '../store/categoryStore';
 import { useTransactions, TransactionStatus, TransactionType } from '../store/transactionStore';
@@ -226,12 +225,13 @@ export default function AddTransactionScreen() {
     : 'Add Expense';
 
   return (
-    <SafeAreaView style={[s.safeArea, { backgroundColor: colors.bg }]}>
+    <BottomSheet onClose={() => router.back()} heightRatio={0.92}>
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <FormHeader title={title} />
+      <FormHeader title={title} flush />
 
       <ScrollView
+        style={s.scroll}
         contentContainerStyle={s.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -290,45 +290,6 @@ export default function AddTransactionScreen() {
             <Text style={[s.infoText, { color: colors.text }]}>
               This transaction was added via notification. Please select a proper category below.
             </Text>
-          </View>
-        )}
-
-        {/* ── Wallet Picker ── */}
-        {!isEditMode && (
-          <View style={[s.field, { borderBottomColor: isDark ? '#3A3A3C' : '#D1D1D6' }]}>
-            <Text style={[s.label, { color: colors.textSecondary }]}>Wallet</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipScroll}>
-              {activeWallets.map(w => {
-                const isActive = selectedWallet?.id === w.id;
-                return (
-                  <TouchableOpacity
-                    key={w.id}
-                    onPress={() => setSelectedWallet(w)}
-                    activeOpacity={0.7}
-                    style={[
-                      s.chip,
-                      { backgroundColor: isDark ? colors.bg : '#F2F2F7' },
-                      isActive && {
-                        backgroundColor: w.color + '20',
-                        borderColor: w.color,
-                        borderWidth: 1,
-                      },
-                    ]}
-                  >
-                    <Ionicons name={w.icon as any} size={14} color={w.color} />
-                    <Text
-                      style={[
-                        s.chipText,
-                        { color: isActive ? w.color : colors.textSecondary },
-                        isActive && { fontFamily: 'Inter_600SemiBold' },
-                      ]}
-                    >
-                      {w.name}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
           </View>
         )}
 
@@ -564,7 +525,7 @@ export default function AddTransactionScreen() {
       )}
 
       {/* ── Save Button ── */}
-      <View style={s.bottomContainer}>
+      <View style={s.footer}>
         <TouchableOpacity
           activeOpacity={0.8}
           style={[
@@ -580,15 +541,15 @@ export default function AddTransactionScreen() {
           </Text>
         </TouchableOpacity>
       </View>
-    </SafeAreaView>
+    </BottomSheet>
   );
 }
 
 // ─── Styles ──────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
-  safeArea: { flex: 1 },
-  scrollContent: { paddingHorizontal: 24, paddingBottom: 120, paddingTop: 0 },
+  scroll: { flex: 1 },
+  scrollContent: { paddingHorizontal: 24, paddingBottom: 24, paddingTop: 0 },
   field: { marginBottom: 8, borderBottomWidth: 1.2, paddingBottom: 4 },
   label: { fontFamily: 'Inter_500Medium', fontSize: 13, marginBottom: 4 },
   input: { fontFamily: 'Inter_600SemiBold', fontSize: 16, paddingVertical: 8, letterSpacing: -0.2 },
@@ -663,11 +624,10 @@ const s = StyleSheet.create({
   },
   pickerText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, letterSpacing: -0.2 },
   row: { flexDirection: 'row', marginBottom: 8 },
-  bottomContainer: {
-    position: 'absolute',
-    bottom: Platform.OS === 'android' ? 20 : 30,
-    left: 20,
-    right: 20,
+  footer: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 8,
   },
   saveBtn: { borderRadius: 18, paddingVertical: 18, alignItems: 'center' },
   saveBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 16 },

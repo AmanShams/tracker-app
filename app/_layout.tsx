@@ -104,7 +104,7 @@ export default function RootLayout() {
       colors: {
         ...base.colors,
         primary: colors.accent,
-        background: colors.surface,
+        background: colors.bg,
         card: colors.surface,
         text: colors.text,
         border: colors.separator,
@@ -144,7 +144,24 @@ export default function RootLayout() {
                             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                             <Stack.Screen name="modal" options={{ title: 'Modal' }} />
                             <Stack.Screen name="create-category" options={{ headerShown: false }} />
-                            <Stack.Screen name="add-transaction" options={{ headerShown: false }} />
+                            <Stack.Screen
+                              name="add-transaction"
+                              options={{
+                                headerShown: false,
+                                presentation: 'transparentModal',
+                                animation: 'fade',
+                                contentStyle: { backgroundColor: 'transparent' },
+                              }}
+                            />
+                            <Stack.Screen
+                              name="transaction"
+                              options={{
+                                headerShown: false,
+                                presentation: 'transparentModal',
+                                animation: 'fade',
+                                contentStyle: { backgroundColor: 'transparent' },
+                              }}
+                            />
                             <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
                             <Stack.Screen name="edit-reminder" options={{ title: 'Set Reminder' }} />
                             <Stack.Screen name="import-json" options={{ headerShown: false }} />

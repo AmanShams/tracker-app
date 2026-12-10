@@ -6,14 +6,15 @@ import { useThemeStore } from '../store/themeStore';
 
 interface FormHeaderProps {
   title: string;
+  flush?: boolean;
 }
 
-export function FormHeader({ title }: FormHeaderProps) {
+export function FormHeader({ title, flush }: FormHeaderProps) {
   const router = useRouter();
-  const { colors, isDark } = useThemeStore();
+  const { colors } = useThemeStore();
 
   return (
-    <View style={styles.headerContainer}>
+    <View style={[styles.headerContainer, flush && { marginTop: 0 }]}>
       {/* Title Row */}
       <View style={styles.titleRow}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

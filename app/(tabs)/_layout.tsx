@@ -38,7 +38,7 @@ function CustomTabBar({ state, navigation }: any) {
   const rim = isDark ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.18)';
 
   return (
-    <View style={styles.wrapper}>
+    <View pointerEvents="box-none" style={[styles.wrapper, { backgroundColor: "transparent" }]}>
       <View style={styles.pill}>
         <BlurView
           intensity={isDark ? 55 : 70}
@@ -50,7 +50,7 @@ function CustomTabBar({ state, navigation }: any) {
           style={[
             StyleSheet.absoluteFill,
             styles.glassClip,
-            { backgroundColor: `${colors.text}AA` },
+            // { backgroundColor: `${colors.text}AA` },
           ]}
         />
         <View
@@ -124,20 +124,27 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   wrapper: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 10,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center', // ← centers pill + FAB group horizontally
     gap: 12,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: Platform.OS === 'ios' ? 28 : 14,
   },
   pill: {
-    flex: 1,
+    width: 240, // ← fixed width keeps it compact & centered
     flexDirection: 'row',
     alignItems: 'center',
     height: 68,
     borderRadius: 34,
     paddingHorizontal: 2,
+    paddingVertical: 2,
   },
   glassClip: {
     borderRadius: 34,

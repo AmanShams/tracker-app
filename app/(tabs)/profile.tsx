@@ -218,7 +218,7 @@ export default function ProfileScreen() {
 const s = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flex: 1, zIndex: 10 },
-  scrollContent: { paddingBottom: 20 },
+  scrollContent: { paddingBottom: 110 },
   pinnedHeader: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 100 },
   headerContentPadded: { paddingHorizontal: 16, paddingBottom: 5, paddingTop: Platform.OS === 'web' ? 10 : 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

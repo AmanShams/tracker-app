@@ -60,8 +60,8 @@ export const TransactionItem = React.memo(function TransactionItem({ item, last,
         activeOpacity={0.7}
         onPress={() =>
           router.push({
-            pathname: '/add-transaction',
-            params: { editId: item.id },
+            pathname: '/transaction',
+            params: { id: item.id },
           })
         }
       >

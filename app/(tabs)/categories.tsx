@@ -179,7 +179,7 @@ export default function CategoriesScreen() {
 const s = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flex: 1, zIndex: 10 },
-  scrollContent: { paddingBottom: 35 },
+  scrollContent: { paddingBottom: 110 },
 
   pinnedHeader: {
     position: 'absolute',
