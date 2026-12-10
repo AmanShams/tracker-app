@@ -79,7 +79,6 @@ export const saveExpense = async (expense: Expense): Promise<void> => {
       categoryName: catDetails.name,
       categoryIcon: catDetails.icon,
       categoryColor: catDetails.color,
-      budgetId: undefined,
       personId: undefined,
       originalTxId: undefined,
       date: expense.date,

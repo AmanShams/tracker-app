@@ -7,7 +7,6 @@ import {
   SafeAreaView,
   ScrollView,
   StyleSheet,
-  Switch,
   StatusBar,
   Text,
   TextInput,
@@ -19,7 +18,6 @@ import { FormHeader } from '../components/form-header';
 import { Category, useCategories } from '../store/categoryStore';
 import { useTransactions, TransactionStatus, TransactionType } from '../store/transactionStore';
 import { useWallets, Wallet } from '../store/walletStore';
-import { useBudgets, Budget } from '../store/budgetStore';
 import { useThemeStore } from '../store/themeStore';
 import { formatDateISO, formatTime } from '../utils/generateId';
 import { playTransactionSound } from '../utils/playSound';
@@ -39,7 +37,6 @@ export default function AddTransactionScreen() {
   const params = useLocalSearchParams<{
     type?: 'income' | 'expense';
     category?: string;
-    budgetId?: string;
     editId?: string;
   }>();
 
@@ -47,7 +44,6 @@ export default function AddTransactionScreen() {
   const { addTransaction, updateTransaction, deleteTransaction, transactions, walletBalances, totalBalance } =
     useTransactions();
   const { activeWallets } = useWallets();
-  const { budgets, updateBudgetSpent } = useBudgets();
   const { isDark, colors } = useThemeStore();
 
   // ── Determined Transaction Mode ──
@@ -60,7 +56,7 @@ export default function AddTransactionScreen() {
   // Type: if editing, use original. If param type, use that. Otherwise default to expense.
   const determinedType: TransactionType = editingTx
     ? editingTx.type
-    : (params.budgetId ? 'expense' : (params.type || 'expense'));
+    : (params.type || 'expense');
 
   // ── Form State ──
 
@@ -70,8 +66,6 @@ export default function AddTransactionScreen() {
   const [selectedWallet, setSelectedWallet] = useState<Wallet | null>(null);
   const [status, setStatus] = useState<TransactionStatus>('completed');
   const [scheduledDate, setScheduledDate] = useState('');
-  const [isBudgetLinked, setIsBudgetLinked] = useState(false);
-  const [selectedBudgetId, setSelectedBudgetId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [date, setDate] = useState(() => formatDateISO());
   const [time, setTime] = useState(() => formatTime());
@@ -105,19 +99,6 @@ export default function AddTransactionScreen() {
 
       const wallet = activeWallets.find(w => w.id === editingTx.walletId);
       if (wallet) setSelectedWallet(wallet);
-
-      if (editingTx.budgetId) {
-        setIsBudgetLinked(true);
-        setSelectedBudgetId(editingTx.budgetId);
-      }
-    } else if (params.budgetId) {
-      const budget = budgets.find(b => b.id === params.budgetId);
-      if (budget) {
-        setIsBudgetLinked(true);
-        setSelectedBudgetId(budget.id);
-        const cat = categories.find(c => c.name === budget.linkedCategoryName);
-        if (cat) setSelectedCategory(cat);
-      }
     } else if (params.category) {
       const cat = categories.find(c => c.name === params.category);
       if (cat) setSelectedCategory(cat);
@@ -127,7 +108,7 @@ export default function AddTransactionScreen() {
     if (!selectedWallet && activeWallets.length > 0) {
       setSelectedWallet(activeWallets[0]);
     }
-  }, [editingTx, params.budgetId, params.category, categories, budgets, transactions]);
+  }, [editingTx, params.category, categories, transactions]);
 
   // ── Date/Time picker helpers ──
 
@@ -183,20 +164,6 @@ export default function AddTransactionScreen() {
     return categories.filter(c => c.type === type);
   }, [categories, params.type, editingTx]);
 
-  const availableBudgets = useMemo(() => {
-    if (!selectedCategory) return [];
-    return budgets.filter(b => b.linkedCategoryName === selectedCategory.name);
-  }, [selectedCategory, budgets]);
-
-  const showLinkSection = selectedCategory && availableBudgets.length > 0;
-
-  // Auto-select budget
-  useEffect(() => {
-    if (isBudgetLinked && availableBudgets.length > 0 && !selectedBudgetId) {
-      setSelectedBudgetId(availableBudgets[0].id);
-    }
-  }, [isBudgetLinked, availableBudgets, selectedBudgetId]);
-
   // ── Save Handler ──
 
   const handleSave = () => {
@@ -221,16 +188,7 @@ export default function AddTransactionScreen() {
         scheduledDate: status === 'scheduled' ? scheduledDate || date : undefined,
         time,
         notes,
-        budgetId: isBudgetLinked ? selectedBudgetId || undefined : undefined,
       });
-
-      // Adjust budget spent
-      if (editingTx.budgetId) {
-        updateBudgetSpent(editingTx.budgetId, -editingTx.amount);
-      }
-      if (isBudgetLinked && selectedBudgetId) {
-        updateBudgetSpent(selectedBudgetId, numAmountValue);
-      }
     } else {
       addTransaction({
         name,
@@ -248,16 +206,11 @@ export default function AddTransactionScreen() {
         time,
         notes,
         tags: [],
-        budgetId: isBudgetLinked ? selectedBudgetId || undefined : undefined,
         personId: undefined,
         originalTxId: undefined,
         executedAt: undefined,
         clearedDate: undefined,
       });
-
-      if (isBudgetLinked && selectedBudgetId) {
-        updateBudgetSpent(selectedBudgetId, numAmountValue);
-      }
     }
     // Only ring on new completed transactions (balance-affecting)
     if (!isEditMode && status === 'completed') {
@@ -297,8 +250,6 @@ export default function AddTransactionScreen() {
                   key={t}
                   onPress={() => {
                     setSelectedCategory(null);
-                    setSelectedBudgetId(null);
-                    setIsBudgetLinked(false);
                     router.setParams({ type: t as any });
                   }}
                   activeOpacity={0.7}
@@ -403,7 +354,7 @@ export default function AddTransactionScreen() {
             placeholder="Rs 0.00"
             placeholderTextColor={colors.textSecondary}
             keyboardType="numeric"
-            autoFocus={!!params.budgetId}
+            autoFocus={false}
           />
           {isOverBalance && (
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
@@ -426,8 +377,6 @@ export default function AddTransactionScreen() {
                     key={cat.id}
                     onPress={() => {
                       setSelectedCategory(cat);
-                      setIsBudgetLinked(false);
-                      setSelectedBudgetId(null);
                     }}
                     activeOpacity={0.7}
                     style={[
@@ -508,71 +457,6 @@ export default function AddTransactionScreen() {
           </View>
         )}
 
-        {/* ── Link to Budget (non-transfer expenses only) ── */}
-        {showLinkSection && (
-          <View
-            style={[
-              s.linkSection,
-              {
-                backgroundColor: isDark ? '#1C1C1E' : '#F9F9FB',
-                borderColor: isDark ? '#2C2C2E' : '#EDEEF2',
-              },
-            ]}
-          >
-            <View style={s.linkHeader}>
-              <View style={s.linkTextCol}>
-                <Text style={[s.linkTitle, { color: colors.text }]}>Link to Budget</Text>
-                <Text style={[s.linkSubtitle, { color: colors.textSecondary }]}>Deduct from allocated budget</Text>
-              </View>
-              <Switch
-                value={isBudgetLinked}
-                onValueChange={setIsBudgetLinked}
-                trackColor={{ false: isDark ? '#2C2C2E' : '#ECECEF', true: colors.accent }}
-                thumbColor={'#FFFFFF'}
-              />
-            </View>
-
-            {isBudgetLinked && availableBudgets.length > 0 && (
-              <View style={[s.budgetPicker, { borderTopColor: colors.separator }]}>
-                <Text style={[s.miniLabel, { color: colors.textSecondary }]}>Linked Budget</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipScroll}>
-                  {availableBudgets.map(b => {
-                    const isActive = selectedBudgetId === b.id;
-                    return (
-                      <TouchableOpacity
-                        key={b.id}
-                        onPress={() => setSelectedBudgetId(b.id)}
-                        activeOpacity={0.7}
-                        style={[
-                          s.chip,
-                          { backgroundColor: isDark ? '#111' : '#FFF', borderColor: colors.separator },
-                          isActive && {
-                            backgroundColor: colors.bg,
-                            borderColor: colors.text,
-                          },
-                        ]}
-                      >
-                        <View style={[s.budIcon, { backgroundColor: b.color }]}>
-                          <Ionicons name={b.icon as any} size={10} color="#FFF" />
-                        </View>
-                        <Text
-                          style={[
-                            s.chipText,
-                            { color: isActive ? colors.text : colors.textSecondary },
-                            isActive && { fontFamily: 'Inter_600SemiBold' },
-                          ]}
-                        >
-                          {b.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            )}
-          </View>
-        )}
-
         {/* ── Date & Time (Native Pickers) ── */}
         <View style={s.row}>
           <View
@@ -639,9 +523,6 @@ export default function AddTransactionScreen() {
           <TouchableOpacity
             style={[s.deleteBtn, { borderColor: colors.red }]}
             onPress={() => {
-              if (editingTx?.budgetId) {
-                updateBudgetSpent(editingTx.budgetId, -editingTx.amount);
-              }
               deleteTransaction(editingTx.id);
               router.back();
             }}

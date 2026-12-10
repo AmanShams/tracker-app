@@ -60,7 +60,6 @@ export default function ImportJsonScreen() {
           categoryName: item.categoryName || 'Imported',
           categoryIcon: item.categoryIcon || 'list-outline',
           categoryColor: item.categoryColor || '#9CA3AF',
-          budgetId: item.budgetId || undefined,
           personId: item.personId || undefined,
           originalTxId: item.originalTxId || undefined,
           date: item.date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),

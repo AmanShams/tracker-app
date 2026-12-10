@@ -3,9 +3,10 @@ import {
   Platform,
   StatusBar,
   StyleSheet,
-  View,
-  Text
+  TouchableOpacity,
+  View
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../store/themeStore';
 
 interface HeaderAction {
@@ -22,10 +23,8 @@ export function MainHeader({ actions = [] }: MainHeaderProps) {
 
   return (
     <View style={s.header}>
-      <View style={s.logoRow}>
-        {/* <Text style={[s.logoText, { color: colors.text }]}>MANs Tracker</Text> */}
-      </View>
-      {/* <View style={s.headerIconGroup}>
+      <View style={s.logoRow} />
+      <View style={s.headerIconGroup}>
         {actions.map((action, i) => (
           <TouchableOpacity
             key={i}
@@ -42,7 +41,7 @@ export function MainHeader({ actions = [] }: MainHeaderProps) {
             <Ionicons name={action.icon as any} size={16} color={colors.text} />
           </TouchableOpacity>
         ))}
-      </View> */}
+      </View>
     </View>
   );
 }

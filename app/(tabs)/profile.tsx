@@ -17,7 +17,6 @@ import { typography } from '@/constants/typography';
 import { Alert, TextInput } from 'react-native';
 import { MainHeader } from '../../components/main-header';
 import { handleExpenseReply } from '../../notifications/notificationReplyHandler';
-import { useBudgets } from '../../store/budgetStore';
 import { useThemeStore } from '../../store/themeStore';
 import { useTransactions } from '../../store/transactionStore';
 
@@ -27,7 +26,6 @@ const NativeAlert = Platform.OS === 'web' ? { alert: (t: string, m: string) => a
 export default function ProfileScreen() {
   const router = useRouter();
   const { transactions, totalBalance, refreshTransactions } = useTransactions();
-  const { budgets } = useBudgets();
   const { isDark, mode, setMode, toggleTheme, colors, soundEnabled, toggleSound } = useThemeStore();
 
   const [pinnedHeaderH, setPinnedHeaderH] = useState(130);
@@ -37,16 +35,6 @@ export default function ProfileScreen() {
     const { height } = event.nativeEvent.layout;
     if (height > 0) setPinnedHeaderH(height);
   }, []);
-
-  const getThemeDisplay = () => {
-    switch (mode) {
-      case 'light': return 'Light';
-      case 'dark': return 'Dark';
-      case 'light-dark-nav': return 'Light (Dark Nav)';
-      case 'dark-light-nav': return 'Dark (Light Nav)';
-      default: return 'Theme';
-    }
-  };
 
   type SettingItem = { id: string; title: string; icon: string; isToggle?: boolean; isThemeRow?: boolean; };
 
@@ -72,9 +60,7 @@ export default function ProfileScreen() {
       <View style={[s.pinnedHeader, { backgroundColor: colors.bg }]} onLayout={onPinnedLayout}>
         <SafeAreaView>
           <View style={s.headerContentPadded}>
-            <MainHeader
-              actions={[{ icon: 'notifications-outline' }]}
-            />
+            <MainHeader />
             <View style={s.titleRow}>
               <Text style={[typography.headingLarge, { fontSize: 28, lineHeight: 34, color: colors.text }]}>Profile</Text>
               <TouchableOpacity
@@ -188,7 +174,7 @@ export default function ProfileScreen() {
                 }}
 
               />
-              <Text style={s.debugHint}>Press enter to simulate a notification "Send" action.</Text>
+              <Text style={s.debugHint}>Press enter to simulate a notification “Send” action.</Text>
             </View>
           </View>
         )}
@@ -199,9 +185,7 @@ export default function ProfileScreen() {
           <View style={{ flexDirection: 'row', gap: 14, marginBottom: 25 }}>
             {([
               { m: 'light', icon: 'sunny' },
-              { m: 'light-dark-nav', icon: 'partly-sunny' },
               { m: 'dark', icon: 'moon' },
-              { m: 'dark-light-nav', icon: 'moon-outline' },
             ] as const).map(t => (
               <TouchableOpacity
                 key={t.m}

@@ -14,11 +14,9 @@ import { View, Platform, AppState } from 'react-native';
 import Constants from 'expo-constants';
 import 'react-native-reanimated';
 import { migrateIfNeeded } from '../storage/migrate';
-import { BudgetProvider, useBudgets } from '../store/budgetStore';
 import { CategoryProvider, useCategories } from '../store/categoryStore';
 import { TransactionProvider, useTransactions } from '../store/transactionStore';
 import { WalletProvider, useWallets } from '../store/walletStore';
-import { SavingsProvider, useSavings } from '../store/savingsStore';
 import { ReminderProvider, useReminders } from '../store/reminderStore';
 import { PersonProvider } from '../store/personStore';
 import { LoanProvider } from '../store/loanStore';
@@ -35,9 +33,7 @@ export const unstable_settings = {
 };
 
 function HydrationHandler({ children, fontsLoaded }: { children: React.ReactNode, fontsLoaded: boolean }) {
-  const { isLoaded: savingsLoaded } = useSavings();
   const { isLoaded: remindersLoaded } = useReminders();
-  const { isLoaded: budgetsLoaded } = useBudgets();
   const { isLoaded: categoriesLoaded } = useCategories();
   const { isLoaded: walletsLoaded } = useWallets();
   const { isLoaded: transactionsLoaded, refreshTransactions } = useTransactions();
@@ -53,9 +49,7 @@ function HydrationHandler({ children, fontsLoaded }: { children: React.ReactNode
 
   const allLoaded =
     fontsLoaded &&
-    savingsLoaded &&
     remindersLoaded &&
-    budgetsLoaded &&
     categoriesLoaded &&
     walletsLoaded &&
     transactionsLoaded;
@@ -137,40 +131,35 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <WalletProvider>
-        <SavingsProvider>
-          <ReminderProvider>
-            <BudgetProvider>
-              <CategoryProvider>
-                <TransactionProvider>
-                  <PersonProvider>
-                    <LoanProvider>
-                      <ReservationProvider>
-                        <RecurringProvider>
-                          <HydrationHandler fontsLoaded={fontsLoaded}>
-                    <ThemeProvider value={theme}>
-                      <Stack screenOptions={{ animation: 'fade' }}>
-                        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                        <Stack.Screen name="modal" options={{ title: 'Modal' }} />
-                        <Stack.Screen name="set-budget" options={{ headerShown: false }} />
-                        <Stack.Screen name="create-category" options={{ headerShown: false }} />
-                        <Stack.Screen name="add-transaction" options={{ headerShown: false }} />
-                        <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
-                        <Stack.Screen name="edit-reminder" options={{ title: 'Set Reminder' }} />
-                        <Stack.Screen name="import-json" options={{ headerShown: false }} />
-                      </Stack>
+        <ReminderProvider>
+          <CategoryProvider>
+            <TransactionProvider>
+              <PersonProvider>
+                <LoanProvider>
+                  <ReservationProvider>
+                    <RecurringProvider>
+                      <HydrationHandler fontsLoaded={fontsLoaded}>
+                        <ThemeProvider value={theme}>
+                          <Stack screenOptions={{ animation: 'fade' }}>
+                            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                            <Stack.Screen name="modal" options={{ title: 'Modal' }} />
+                            <Stack.Screen name="create-category" options={{ headerShown: false }} />
+                            <Stack.Screen name="add-transaction" options={{ headerShown: false }} />
+                            <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
+                            <Stack.Screen name="edit-reminder" options={{ title: 'Set Reminder' }} />
+                            <Stack.Screen name="import-json" options={{ headerShown: false }} />
+                          </Stack>
 
-                      <StatusBar style={isDark ? 'light' : 'dark'} />
-                    </ThemeProvider>
-                          </HydrationHandler>
-                        </RecurringProvider>
-                      </ReservationProvider>
-                    </LoanProvider>
-                  </PersonProvider>
-                </TransactionProvider>
-              </CategoryProvider>
-            </BudgetProvider>
-          </ReminderProvider>
-        </SavingsProvider>
+                          <StatusBar style={isDark ? 'light' : 'dark'} />
+                        </ThemeProvider>
+                      </HydrationHandler>
+                    </RecurringProvider>
+                  </ReservationProvider>
+                </LoanProvider>
+              </PersonProvider>
+            </TransactionProvider>
+          </CategoryProvider>
+        </ReminderProvider>
       </WalletProvider>
     </GestureHandlerRootView>
   );

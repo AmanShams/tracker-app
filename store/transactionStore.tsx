@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { generateId } from '../utils/generateId';
 
@@ -43,7 +43,6 @@ export interface Transaction {
   categoryColor: string;
 
   // Links
-  budgetId?: string;
   personId?: string;
   originalTxId?: string; // For refunds / partial payments (future)
 
@@ -263,7 +262,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
 
   // ── CRUD Operations ──
 
-  const addTransaction = (input: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'isManual'>): string => {
+  const addTransaction = useCallback((input: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'isManual'>): string => {
     const now = new Date().toISOString();
     const tx: Transaction = {
       ...input,
@@ -276,9 +275,9 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
     setTransactions(prev => [tx, ...prev]);
     setChartTransactions(prev => [toChartTx(tx), ...prev]);
     return tx.id;
-  };
+  }, []);
 
-  const updateTransaction = (updatedTx: Transaction) => {
+  const updateTransaction = useCallback((updatedTx: Transaction) => {
     setTransactions(prev =>
       prev.map(t =>
         t.id === updatedTx.id
@@ -289,14 +288,14 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
     setChartTransactions(prev =>
       prev.map(t => (t.id === updatedTx.id ? toChartTx(updatedTx) : t))
     );
-  };
+  }, []);
 
-  const deleteTransaction = (id: string) => {
+  const deleteTransaction = useCallback((id: string) => {
     setTransactions(prev => prev.filter(t => t.id !== id));
     setChartTransactions(prev => prev.filter(t => t.id !== id));
-  };
+  }, []);
 
-  const importTransactions = (newTxs: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'isManual'>[]) => {
+  const importTransactions = useCallback((newTxs: Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'isManual'>[]) => {
     const now = new Date().toISOString();
     const txs: Transaction[] = newTxs.map(input => ({
       ...input,
@@ -308,11 +307,11 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
 
     setTransactions(prev => [...txs, ...prev]);
     setChartTransactions(prev => [...txs.map(toChartTx), ...prev]);
-  };
+  }, []);
 
   // ── Status Transitions ──
 
-  const markAsCompleted = (id: string) => {
+  const markAsCompleted = useCallback((id: string) => {
     setTransactions(prev =>
       prev.map(tx =>
         tx.id === id && tx.status === 'pending'
@@ -320,9 +319,9 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
           : tx
       )
     );
-  };
+  }, []);
 
-  const markAsCancelled = (id: string) => {
+  const markAsCancelled = useCallback((id: string) => {
     setTransactions(prev =>
       prev.map(tx =>
         tx.id === id && (tx.status === 'pending' || tx.status === 'scheduled')
@@ -330,9 +329,9 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
           : tx
       )
     );
-  };
+  }, []);
 
-  const executeScheduled = (id: string) => {
+  const executeScheduled = useCallback((id: string) => {
     setTransactions(prev =>
       prev.map(tx =>
         tx.id === id && tx.status === 'scheduled'
@@ -340,7 +339,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
           : tx
       )
     );
-  };
+  }, []);
 
   // ── Queries ──
 
@@ -354,31 +353,55 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
     [transactions]
   );
 
+  const value = useMemo<TransactionContextType>(
+    () => ({
+      transactions,
+      chartTransactions,
+      walletBalances,
+      totalBalance,
+      pendingExpenses,
+      pendingIncome,
+      upcomingAmount,
+      addTransaction,
+      updateTransaction,
+      deleteTransaction,
+      importTransactions,
+      markAsCompleted,
+      markAsCancelled,
+      executeScheduled,
+      getTransactionsByWallet,
+      getTransactionsByStatus,
+      recalculateAllBalances,
+      refreshTransactions,
+      isLoaded,
+      isFullLoaded,
+    }),
+    [
+      transactions,
+      chartTransactions,
+      walletBalances,
+      totalBalance,
+      pendingExpenses,
+      pendingIncome,
+      upcomingAmount,
+      addTransaction,
+      updateTransaction,
+      deleteTransaction,
+      importTransactions,
+      markAsCompleted,
+      markAsCancelled,
+      executeScheduled,
+      getTransactionsByWallet,
+      getTransactionsByStatus,
+      recalculateAllBalances,
+      refreshTransactions,
+      isLoaded,
+      isFullLoaded,
+    ]
+  );
+
   return (
-    <TransactionContext.Provider
-      value={{
-        transactions,
-        chartTransactions,
-        walletBalances,
-        totalBalance,
-        pendingExpenses,
-        pendingIncome,
-        upcomingAmount,
-        addTransaction,
-        updateTransaction,
-        deleteTransaction,
-        importTransactions,
-        markAsCompleted,
-        markAsCancelled,
-        executeScheduled,
-        getTransactionsByWallet,
-        getTransactionsByStatus,
-        recalculateAllBalances,
-        refreshTransactions,
-        isLoaded,
-        isFullLoaded,
-      }}
-    >
+    <TransactionContext.Provider value={value}>
       {children}
     </TransactionContext.Provider>
   );

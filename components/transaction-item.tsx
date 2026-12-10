@@ -4,14 +4,14 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { typography } from '../constants/typography';
 import { useThemeStore } from '../store/themeStore';
-import { Transaction, TransactionStatus, useTransactions } from '../store/transactionStore';
+import { Transaction, TransactionStatus } from '../store/transactionStore';
 import { playTransactionSound } from '../utils/playSound';
 
 interface TransactionItemProps {
   item: Transaction;
   last?: boolean;
-  budgetName?: string;
   runningBalance?: number;
+  onMarkCompleted: (id: string) => void;
 }
 
 /** Map non-pending/scheduled statuses to badge config (pending & scheduled use circle indicators instead) */
@@ -27,11 +27,11 @@ function statusBadge(status: TransactionStatus, colors: any): { icon: string; la
   }
 }
 
-export function TransactionItem({ item, last, budgetName, runningBalance }: TransactionItemProps) {
+export const TransactionItem = React.memo(function TransactionItem({ item, last, runningBalance, onMarkCompleted }: TransactionItemProps) {
   const isIncome = item.type === 'income';
-  const { isDark, colors } = useThemeStore();
+  const isDark = useThemeStore(s => s.isDark);
+  const colors = useThemeStore(s => s.colors);
   const router = useRouter();
-  const { markAsCompleted } = useTransactions();
 
   const isFromNotification = item.categoryName === 'From Notifications';
   const badge = statusBadge(item.status, colors);
@@ -44,7 +44,7 @@ export function TransactionItem({ item, last, budgetName, runningBalance }: Tran
   const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleMarkAsCompleted = () => {
-    markAsCompleted(item.id);
+    onMarkCompleted(item.id);
     playTransactionSound(item.type);
     setConfirmed(true);
     if (confirmTimer.current) clearTimeout(confirmTimer.current);
@@ -125,13 +125,6 @@ export function TransactionItem({ item, last, budgetName, runningBalance }: Tran
                   ? 'Uncategorized · ' + item.time
                   : `${item.categoryName} · ${item.time}`}
               </Text>
-
-              {budgetName && (
-                <View style={[s.budgetBadge, { backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7' }]}>
-                  <Ionicons name="wallet-outline" size={10} color={colors.textSecondary} />
-                  <Text style={[s.budgetText, { color: colors.textSecondary }]}>{budgetName}</Text>
-                </View>
-              )}
             </View>
           </View>
 
@@ -209,7 +202,7 @@ export function TransactionItem({ item, last, budgetName, runningBalance }: Tran
       )}
     </View>
   );
-}
+});
 
 const s = StyleSheet.create({
   txRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
@@ -244,15 +237,6 @@ const s = StyleSheet.create({
     borderWidth: 0.5,
   },
   badgeText: { fontSize: 9, fontFamily: 'Inter_600SemiBold' },
-  budgetBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  budgetText: { fontFamily: 'Inter_500Medium', fontSize: 10 },
   txAmountCol: { alignItems: 'flex-end' },
   txSeparator: { height: StyleSheet.hairlineWidth, marginLeft: 40 + 10 },
   runningBalanceText: { fontFamily: 'Inter_400Regular', fontSize: 10, marginBottom: 1, letterSpacing: -0.2 },

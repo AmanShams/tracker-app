@@ -12,6 +12,8 @@ const BACKUP_PREFIX = '_backup_v';
  * Safe to call on every app start — no-ops if already at current version.
  */
 export async function migrateIfNeeded(): Promise<void> {
+  await cleanupRemovedFeatures();
+
   const versionStr = await AsyncStorage.getItem(SCHEMA_VERSION_KEY);
   const version = versionStr ? parseInt(versionStr, 10) : 0;
 
@@ -36,6 +38,33 @@ async function migrateToV1(): Promise<void> {
   // The providers will initialize defaults on their own
 }
 
+// ─── One-time cleanup for removed features (budgets, savings goals) ─────
+
+async function cleanupRemovedFeatures(): Promise<void> {
+  try {
+    // Budgets feature removed — drop its persisted data
+    await AsyncStorage.removeItem('budgets_data');
+    await AsyncStorage.removeItem('savings_data');
+
+    // Strip any leftover budgetId from stored transactions
+    const raw = await AsyncStorage.getItem('transactions_data');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.some((tx: any) => tx && 'budgetId' in tx)) {
+        const stripped = parsed.map((tx: any) => {
+          if (!tx || !('budgetId' in tx)) return tx;
+          const copy = { ...tx };
+          delete copy.budgetId;
+          return copy;
+        });
+        await AsyncStorage.setItem('transactions_data', JSON.stringify(stripped));
+      }
+    }
+  } catch (error) {
+    console.warn('[Migration] cleanup of removed features failed:', error);
+  }
+}
+
 // ─── Migration: v1 → v2 (single wallet → multi-wallet + status + type) ──
 
 async function migrateV1toV2(): Promise<void> {
@@ -43,15 +72,11 @@ async function migrateV1toV2(): Promise<void> {
     // 1. Backup old data
     const oldTransactions = await AsyncStorage.getItem('transactions_data');
     const oldCategories = await AsyncStorage.getItem('categories_data');
-    const oldBudgets = await AsyncStorage.getItem('budgets_data');
-    const oldSavings = await AsyncStorage.getItem('savings_data');
     const oldReminders = await AsyncStorage.getItem('reminders_data_v2');
     const oldBalance = await AsyncStorage.getItem('balance_data');
 
     await AsyncStorage.setItem(BACKUP_PREFIX + '1_transactions', oldTransactions || '[]');
     await AsyncStorage.setItem(BACKUP_PREFIX + '1_categories', oldCategories || '[]');
-    await AsyncStorage.setItem(BACKUP_PREFIX + '1_budgets', oldBudgets || '[]');
-    await AsyncStorage.setItem(BACKUP_PREFIX + '1_savings', oldSavings || '[]');
     await AsyncStorage.setItem(BACKUP_PREFIX + '1_reminders', oldReminders || '[]');
     if (oldBalance) {
       await AsyncStorage.setItem(BACKUP_PREFIX + '1_balance', oldBalance);
@@ -95,7 +120,6 @@ async function migrateV1toV2(): Promise<void> {
         categoryName: tx.categoryName || 'Uncategorized',
         categoryIcon: tx.categoryIcon || 'help-circle-outline',
         categoryColor: tx.categoryColor || '#9CA3AF',
-        budgetId: tx.budgetId || undefined,
         personId: undefined,
         originalTxId: undefined,
         toWalletId: undefined,

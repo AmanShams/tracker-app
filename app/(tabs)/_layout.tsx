@@ -1,100 +1,104 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
+import { Tabs, useRouter } from 'expo-router';
 import React from 'react';
-import {
-  Animated,
-  Platform,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { AnimatedScale } from '../../components/animated-scale';
+import { AppIcon, AppIconName } from '../../components/ui/app-icon';
 import { useThemeStore } from '../../store/themeStore';
 
-// ─── Micro Interactions ──────────────────────────────────────────────────────
-function AnimatedScale({ children, onPress, style }: { children: React.ReactNode; onPress?: () => void; style?: any }) {
-  return (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      onPress={onPress}
-      style={style}
-    >
-      <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-        {children}
-      </View>
-    </TouchableOpacity>
-  );
-}
+const TABS: { name: string; icon: AppIconName; label: string }[] = [
+  { name: 'index', icon: 'home', label: 'Home' },
+  { name: 'categories', icon: 'tag', label: 'Categories' },
+  { name: 'profile', icon: 'user', label: 'Profile' },
+];
 
-// ─── Custom Tab Bar Container ──────────────────────────────────────────────────
-function CustomTabBar({ state, descriptors, navigation }: any) {
-  const { colors } = useThemeStore();
-  const cornerBgColor = colors.bg;
+// ─── Custom Floating Glass Tab Bar ──────────────────────────────────────────
+function CustomTabBar({ state, navigation }: any) {
+  const colors = useThemeStore(s => s.colors);
+  const isDark = useThemeStore(s => s.isDark);
+  const router = useRouter();
 
-  return (
-    <View style={[styles.tabBarContainer, { backgroundColor: colors.navBg }]}>
-      <View style={[styles.invertedCorner, { left: 0 }]}>
-        <View style={[styles.invertedCornerInner, { left: -24, borderColor: colors.navBg }]} />
-      </View>
-      <View style={[styles.invertedCorner, { right: 0 }]}>
-        <View style={[styles.invertedCornerInner, { left: -48, borderColor: colors.navBg }]} />
-      </View>
+  const handleTabPress = (routeName: string) => {
+    const route = state.routes.find((r: any) => r.name === routeName);
+    if (!route) return;
 
-      <View style={styles.tabBar}>
-        {state.routes.map((route: any, index: number) => {
-          const isFocused = state.index === index;
+    const event = navigation.emit({
+      type: 'tabPress',
+      target: route.key,
+      canPreventDefault: true,
+    });
 
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-
-            if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name);
-            }
-          };
-
-          return (
-            <TabItem
-              key={route.key}
-              isFocused={isFocused}
-              onPress={onPress}
-              routeName={route.name}
-            />
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-// ─── Tab Item (Icon Only) ───────────────────────────────────────────────────
-function TabItem({ isFocused, onPress, routeName }: { isFocused: boolean; onPress: () => void; routeName: string }) {
-  const { colors } = useThemeStore();
-  const getIcon = (name: string, focused: boolean) => {
-    switch (name) {
-      case 'index': return focused ? 'home' : 'home-outline';
-      case 'categories': return focused ? 'grid' : 'grid-outline';
-      case 'history': return focused ? 'receipt' : 'receipt-outline';
-      case 'savings': return focused ? 'leaf' : 'leaf-outline';
-      case 'activities': return focused ? 'stats-chart' : 'stats-chart-outline';
-      case 'profile': return focused ? 'person' : 'person-outline';
-      default: return 'apps-outline';
+    const isFocused = state.routes[state.index]?.name === routeName;
+    if (!isFocused && !event.defaultPrevented) {
+      navigation.navigate(routeName);
     }
   };
 
+  const rim = isDark ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.18)';
+
   return (
-    <View style={styles.tabItemContainer}>
-      <AnimatedScale
-        onPress={onPress}
-        style={styles.tabItem}
-      >
-        <Ionicons
-          name={getIcon(routeName, isFocused) as any}
-          size={20}
-          color={isFocused ? colors.navActive : colors.navInactive}
+    <View style={styles.wrapper}>
+      <View style={styles.pill}>
+        <BlurView
+          intensity={isDark ? 55 : 70}
+          tint={isDark ? 'light' : 'dark'}
+          experimentalBlurMethod="dimezisBlurView"
+          style={[StyleSheet.absoluteFill, styles.glassClip]}
         />
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            styles.glassClip,
+            { backgroundColor: `${colors.text}AA` },
+          ]}
+        />
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, styles.glassRim, { borderColor: rim }]}
+        />
+
+        {TABS.map(tab => {
+          const isFocused = state.routes[state.index]?.name === tab.name;
+          return (
+            <AnimatedScale
+              key={tab.name}
+              accessibilityLabel={tab.label}
+              scaleTo={0.88}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => { });
+                handleTabPress(tab.name);
+              }}
+              containerStyle={[
+                styles.tabSlot,
+                isFocused && styles.tabSlotActive,
+              ]}
+              style={[
+                styles.tabItem,
+                isFocused && { backgroundColor: `${colors.bg}26` },
+              ]}
+            >
+              <AppIcon
+                name={tab.icon}
+                size={25}
+                filled={isFocused}
+                color={colors.bg}
+              />
+            </AnimatedScale>
+          );
+        })}
+      </View>
+
+      <AnimatedScale
+        accessibilityLabel="Add transaction"
+        scaleTo={0.88}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
+          router.push('/add-transaction');
+        }}
+        style={[styles.fab, { backgroundColor: colors.text }]}
+      >
+        <AppIcon name="plus" size={30} color={colors.bg} strokeWidth={2} />
       </AnimatedScale>
     </View>
   );
@@ -112,59 +116,59 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="categories" />
-      <Tabs.Screen name="activities" />
-      <Tabs.Screen name="history" />
-      <Tabs.Screen name="savings" />
       <Tabs.Screen name="profile" />
+      <Tabs.Screen name="activities" options={{ href: null }} />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  tabBarContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+  wrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 30 : 15,
-    zIndex: 1000,
+    paddingBottom: Platform.OS === 'ios' ? 28 : 14,
   },
-  invertedCorner: {
-    position: 'absolute',
-    top: -24,
-    width: 24,
-    height: 24,
-    backgroundColor: 'transparent',
+  pill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 68,
+    borderRadius: 34,
+    paddingHorizontal: 2,
+  },
+  glassClip: {
+    borderRadius: 34,
     overflow: 'hidden',
   },
-  invertedCornerInner: {
-    position: 'absolute',
-    top: -48,
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    borderWidth: 24,
-    backgroundColor: 'transparent',
+  glassRim: {
+    borderRadius: 34,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: 'transparent',
-    paddingHorizontal: 60,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-  },
-  tabItemContainer: {
+  tabSlot: {
     flex: 1,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
+  },
+  tabSlotActive: {
+    flex: 1.4,
   },
   tabItem: {
-    width: 40,
-    height: 40,
+    height: 67,
+    borderRadius: 50,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  fab: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.24,
+    shadowRadius: 16,
+    elevation: 14,
   },
 });

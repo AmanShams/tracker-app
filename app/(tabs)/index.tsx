@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 
-import { useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions,
   Image,
   LayoutAnimation,
   LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Platform,
   Pressable,
   SafeAreaView,
@@ -20,16 +21,15 @@ import {
 } from 'react-native';
 
 import { typography } from '@/constants/typography';
-import { BeltButton } from '../../components/belt-button';
 import { MainHeader } from '../../components/main-header';
 import { TransactionList } from '../../components/transaction-list';
-import { Budget, useBudgets } from '../../store/budgetStore';
 import { useThemeStore } from '../../store/themeStore';
 import { useTransactions } from '../../store/transactionStore';
 
 const SCREEN_H = Dimensions.get('window').height;
 
 const FILTERS = ['All', 'Expense', 'Income'];
+const PAGE_SIZE = 30;
 
 // ─── Balance Card (Wallet-Aware) ─────────────────────────────────────────
 
@@ -39,14 +39,15 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 function BalanceCard() {
-  const { transactions, totalBalance, pendingExpenses, pendingIncome } = useTransactions();
+  const { transactions, totalBalance, pendingExpenses, pendingIncome, isFullLoaded } = useTransactions();
   const { colors } = useThemeStore();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const toggleBreakdown = useCallback(() => {
+    if (!isFullLoaded) return;
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setIsExpanded(prev => !prev);
-  }, []);
+  }, [isFullLoaded]);
 
   const balanceStr = Math.abs(totalBalance).toFixed(2);
   const [intPartRaw, decPart] = balanceStr.split('.');
@@ -62,7 +63,7 @@ function BalanceCard() {
   const scheduledExpenseTxs = useMemo(() => scheduledTxs.filter(tx => tx.type === 'expense'), [scheduledTxs]);
   const scheduledIncomeTxs = useMemo(() => scheduledTxs.filter(tx => tx.type === 'income'), [scheduledTxs]);
 
-  const canExpand = true;
+  const canExpand = isFullLoaded;
 
   return (
     <Pressable
@@ -80,29 +81,33 @@ function BalanceCard() {
                 <Text style={{ fontSize: 10 }}>{isExpanded ? ' ▲' : ' ▼'}</Text>
               )} */}
             </Text>
-            <View style={s.balanceAmountRow}>
-              <Text
-                style={[
-                  s.balanceInteger,
-                  { color: colors.text },
-                  totalBalance < 0 && { color: colors.red },
-                ]}
-              >
-                {totalBalance < 0 ? '-' : ''}{intPart}
-              </Text>
-              <Text
-                style={[
-                  s.balanceDecimal,
-                  { color: colors.textSecondary },
-                  totalBalance < 0 && { color: colors.red },
-                ]}
-              >
-                .{decPart}
-              </Text>
-            </View>
+            {isFullLoaded ? (
+              <View style={s.balanceAmountRow}>
+                <Text
+                  style={[
+                    s.balanceInteger,
+                    { color: colors.text },
+                    totalBalance < 0 && { color: colors.red },
+                  ]}
+                >
+                  {totalBalance < 0 ? '-' : ''}{intPart}
+                </Text>
+                <Text
+                  style={[
+                    s.balanceDecimal,
+                    { color: colors.textSecondary },
+                    totalBalance < 0 && { color: colors.red },
+                  ]}
+                >
+                  .{decPart}
+                </Text>
+              </View>
+            ) : (
+              <View style={[s.balanceSkeleton, { backgroundColor: colors.border }]} />
+            )}
 
             {/* Pending + Scheduled rows — one row with expense/income icons */}
-            {(pendingExpenses > 0 || pendingIncome > 0 || scheduledExpenseTxs.length > 0 || scheduledIncomeTxs.length > 0) && (
+            {isFullLoaded && (pendingExpenses > 0 || pendingIncome > 0 || scheduledExpenseTxs.length > 0 || scheduledIncomeTxs.length > 0) && (
               <View style={{ flexDirection: 'row', gap: 16, marginTop: 4, paddingBottom: 4 }}>
                 {pendingExpenses > 0 && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
@@ -147,7 +152,7 @@ function BalanceCard() {
         </View>
 
         {/* ── Expanded Breakdown ── */}
-        {isExpanded && (
+        {isFullLoaded && isExpanded && (
           <View style={[s.breakdownList, { borderTopColor: colors.separator, backgroundColor: colors.bg }]}>
             {/* Income pending transactions */}
             {pendingIncomeTxs.map((tx, i) => (
@@ -282,192 +287,19 @@ function BalanceCard() {
   );
 }
 
-// ─── Stat Cards ───────────────────────────────────────────────────────────
-
-function StatCards() {
-  const { budgets } = useBudgets();
-  const { isDark, colors } = useThemeStore();
-  const router = useRouter();
-
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={s.statScroll}
-      decelerationRate="fast"
-    >
-      {budgets.length === 0 ? (
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={[
-            s.statCard,
-            {
-              borderStyle: 'dashed',
-              borderColor: colors.textTertiary,
-              backgroundColor: colors.surface,
-            },
-          ]}
-          onPress={() => router.push('/set-budget')}
-        >
-          <View
-            style={[
-              s.statCardInner,
-              {
-                justifyContent: 'center',
-                alignItems: 'center',
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <View
-              style={[
-                s.statIconBox,
-                { backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7', width: 32, height: 32, borderRadius: 10 },
-              ]}
-            >
-              <Ionicons name="add" size={20} color={colors.textSecondary} />
-            </View>
-            <Text style={[s.statCardTitle, { color: colors.textSecondary, marginTop: 8 }]}>Set Budget</Text>
-          </View>
-        </TouchableOpacity>
-      ) : (
-        budgets.map((budget: Budget) => {
-          const remaining = Math.max(0, budget.amount - budget.spent);
-          const progress = Math.min((remaining / budget.amount) * 100, 100);
-
-          return (
-            <TouchableOpacity
-              key={budget.id}
-              style={[
-                s.statCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: isDark ? '#2C2C2E' : '#f2f2f2',
-                },
-              ]}
-              activeOpacity={0.8}
-              onPress={() =>
-                router.push({
-                  pathname: '/add-transaction',
-                  params: { budgetId: budget.id },
-                })
-              }
-            >
-              <View
-                style={[
-                  s.statCardInner,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: isDark ? '#1C1C1E' : '#eaeaeb',
-                  },
-                ]}
-              >
-                <View style={s.statCardTop}>
-                  <View
-                    style={[
-                      s.statIconBox,
-                      {
-                        backgroundColor: isDark ? '#1C1C1E' : '#F5F5F7',
-                        borderColor: isDark ? '#2C2C2E' : '#E8E8ED',
-                        borderWidth: 1,
-                      },
-                    ]}
-                  >
-                    <Ionicons name={budget.icon as any} size={14} color={budget.color} />
-                  </View>
-                  <Ionicons name="chevron-forward" size={10} color={colors.textTertiary} />
-                </View>
-
-                <View style={s.statContent}>
-                  <Text style={[s.statCardTitle, { color: colors.text }]} numberOfLines={1}>
-                    {budget.name}
-                  </Text>
-                  <Text style={[s.statCardSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {budget.linkedCategoryName}
-                  </Text>
-                </View>
-
-                <View style={s.statProgressSection}>
-                  <View style={[s.progressTrack, { backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7' }]}>
-                    <View
-                      style={[s.progressFill, { width: `${progress}%`, backgroundColor: budget.color }]}
-                    />
-                  </View>
-
-                  <View style={s.statAmountRow}>
-                    <Text style={[s.statRemainingText, { color: colors.text }]}>
-                      Rs {remaining.toLocaleString()}
-                    </Text>
-                    <Text style={[s.statPercentText, { color: colors.textSecondary }]}>
-                      {Math.round(progress)}%
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            </TouchableOpacity>
-          );
-        })
-      )}
-    </ScrollView>
-  );
-}
-
-// ─── Action Belt ─────────────────────────────────────────────────────────
-
-function ActionBelt() {
-  const router = useRouter();
-  const { colors } = useThemeStore();
-  const actions = [
-    {
-      label: 'Spend',
-      icon: <Ionicons name="remove-outline" size={18} color={colors.beltText} />,
-      route: '/add-transaction',
-      type: 'expense',
-    },
-    {
-      label: 'Receive',
-      icon: <Ionicons name="arrow-down-outline" size={15} color={colors.beltText} />,
-      route: '/add-transaction',
-      type: 'income',
-    },
-    {
-      label: 'Add Budget',
-      icon: <Ionicons name="add-outline" size={18} color={colors.beltText} />,
-      route: '/set-budget',
-    },
-  ];
-
-  return (
-    <View style={s.beltOuter}>
-      <View style={s.beltRow}>
-        {actions.map(a => (
-          <BeltButton
-            key={a.label}
-            label={a.label}
-            icon={a.icon}
-            onPress={() => {
-              if (a.route) {
-                router.push({ pathname: a.route as any, params: a.type ? { type: a.type } : {} });
-              }
-            }}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
 // ─── Main Screen ─────────────────────────────────────────────────────────
 
 export default function HomeScreen() {
-  const router = useRouter();
   const { transactions, isFullLoaded } = useTransactions();
   const { isDark, colors } = useThemeStore();
   const [pinnedHeaderH, setPinnedHeaderH] = useState(180);
   const [activeFilter, setActiveFilter] = useState('All');
   const [hiddenCategories, setHiddenCategories] = useState<Set<string>>(new Set());
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const visibleCountRef = useRef(visibleCount);
+  const lastLoadAtRef = useRef(0);
+  visibleCountRef.current = visibleCount;
 
   const onPinnedLayout = useCallback((event: LayoutChangeEvent) => {
     const { height } = event.nativeEvent.layout;
@@ -514,6 +346,36 @@ export default function HomeScreen() {
     return result;
   }, [transactions, hiddenCategories, activeFilter]);
 
+  const visibleTransactions = useMemo(
+    () => filteredTransactions.slice(0, visibleCount),
+    [filteredTransactions, visibleCount]
+  );
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    lastLoadAtRef.current = 0;
+  }, [activeFilter, hiddenCategories]);
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+      const distanceFromBottom =
+        contentSize.height - (layoutMeasurement.height + contentOffset.y);
+
+      if (distanceFromBottom > 480) return;
+      if (visibleCountRef.current >= filteredTransactions.length) return;
+
+      const now = Date.now();
+      if (now - lastLoadAtRef.current < 320) return;
+      lastLoadAtRef.current = now;
+
+      setVisibleCount(count =>
+        Math.min(count + PAGE_SIZE, filteredTransactions.length)
+      );
+    },
+    [filteredTransactions.length]
+  );
+
   return (
     <View style={[s.root, { backgroundColor: colors.bg }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
@@ -521,9 +383,7 @@ export default function HomeScreen() {
       <View style={[s.pinnedHeader, { backgroundColor: colors.bg }]} onLayout={onPinnedLayout}>
         <SafeAreaView>
           <View style={s.headerContentPadded}>
-            <MainHeader
-              actions={[{ icon: 'stats-chart-outline' }, { icon: 'card-outline' }]}
-            />
+            <MainHeader />
             <BalanceCard />
           </View>
         </SafeAreaView>
@@ -535,117 +395,82 @@ export default function HomeScreen() {
         bounces
         contentContainerStyle={s.scrollContent}
         scrollEventThrottle={16}
-        stickyHeaderIndices={[1]}
+        onScroll={handleScroll}
+        removeClippedSubviews={Platform.OS === 'android'}
+        stickyHeaderIndices={[0]}
       >
-        <View
-          style={{
-            zIndex: 1,
-            marginHorizontal: 10,
-            borderRadius: 20,
-            overflow: 'hidden',
-            paddingTop: 2,
-            paddingBottom: 0,
-            marginBottom: 0,
-            marginTop: 0,
-          }}
-        >
-          <StatCards />
-        </View>
-
-        <View style={[s.stickyBumper, { backgroundColor: colors.bg }]}>
-          <View style={s.shadowWrapper}>
-            <View style={[s.invertedCorner, { left: 0 }]}>
-              <View style={[s.invertedCornerInner, { left: -24, borderColor: colors.beltBg }]} />
-            </View>
-            <View style={[s.invertedCorner, { right: 0 }]}>
-              <View style={[s.invertedCornerInner, { left: -48, borderColor: colors.beltBg }]} />
-            </View>
-
-            <View style={[s.overlapSheet, { backgroundColor: colors.beltBg }]}>
-              <ActionBelt />
-            </View>
-          </View>
-
-          <View style={{ backgroundColor: colors.beltBg }}>
-            <View style={[s.txSectionHeaderSticky, { backgroundColor: colors.bg }]}>
-              <View style={s.txHeaderMain}>
-                <Text style={[typography.headingLarge, { fontSize: 24, color: colors.text }]}>
-                  Transactions
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                {FILTERS.map(f => {
-                  const isActive = f === activeFilter;
-                  return (
-                    <TouchableOpacity
-                      key={f}
-                      onPress={() => setActiveFilter(f)}
-                      activeOpacity={0.7}
-                      style={[
-                        s.filterPill,
-                        { backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 1 },
-                        isActive && {
-                          backgroundColor: colors.bg,
-                          borderColor: colors.accent,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          isActive ? typography.filterActive : typography.filterInactive,
-                          { color: isActive ? colors.accent : colors.textSecondary },
-                        ]}
-                      >
-                        {f}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-
-                {allCategoryNames.length > 0 && (
-                  <TouchableOpacity
-                    onPress={() => setCategoryDropdownOpen(o => !o)}
-                    activeOpacity={0.7}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 12,
-                      backgroundColor: hiddenCategories.size > 0 ? colors.accent + '20' : colors.bg,
-                      borderColor: hiddenCategories.size > 0 ? colors.accent : colors.border,
-                      borderWidth: 1,
-                    }}
+        <View style={[s.txSectionHeaderSticky, { backgroundColor: colors.bg }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+            {FILTERS.map(f => {
+              const isActive = f === activeFilter;
+              return (
+                <TouchableOpacity
+                  key={f}
+                  onPress={() => setActiveFilter(f)}
+                  activeOpacity={0.7}
+                  style={[
+                    s.filterPill,
+                    { backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 1 },
+                    isActive && {
+                      backgroundColor: colors.bg,
+                      borderColor: colors.accent,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      isActive ? typography.filterActive : typography.filterInactive,
+                      { color: isActive ? colors.accent : colors.textSecondary },
+                    ]}
                   >
-                    <Ionicons
-                      name="funnel-outline"
-                      size={13}
-                      color={hiddenCategories.size > 0 ? colors.accent : colors.textSecondary}
-                    />
-                    <Text
-                      style={[
-                        typography.caption,
-                        {
-                          color: hiddenCategories.size > 0 ? colors.accent : colors.textSecondary,
-                          fontSize: 11,
-                          fontFamily: hiddenCategories.size > 0 ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                        },
-                      ]}
-                    >
-                      {hiddenCategories.size > 0
-                        ? `${allCategoryNames.length - hiddenCategories.size}/${allCategoryNames.length}`
-                        : 'Category'}
-                    </Text>
-                    <Ionicons
-                      name={categoryDropdownOpen ? 'chevron-up' : 'chevron-down'}
-                      size={10}
-                      color={hiddenCategories.size > 0 ? colors.accent : colors.textTertiary}
-                    />
-                  </TouchableOpacity>
-                )}
-              </View>
-            </View>
+                    {f}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+
+            {allCategoryNames.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setCategoryDropdownOpen(o => !o)}
+                activeOpacity={0.7}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 12,
+                  backgroundColor: hiddenCategories.size > 0 ? colors.accent + '20' : colors.bg,
+                  borderColor: hiddenCategories.size > 0 ? colors.accent : colors.border,
+                  borderWidth: 1,
+                }}
+              >
+                <Ionicons
+                  name="funnel-outline"
+                  size={13}
+                  color={hiddenCategories.size > 0 ? colors.accent : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    typography.caption,
+                    {
+                      color: hiddenCategories.size > 0 ? colors.accent : colors.textSecondary,
+                      fontSize: 11,
+                      fontFamily: hiddenCategories.size > 0 ? 'Inter_600SemiBold' : 'Inter_400Regular',
+                    },
+                  ]}
+                >
+                  {hiddenCategories.size > 0
+                    ? `${allCategoryNames.length - hiddenCategories.size}/${allCategoryNames.length}`
+                    : 'Category'}
+                </Text>
+                <Ionicons
+                  name={categoryDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                  size={10}
+                  color={hiddenCategories.size > 0 ? colors.accent : colors.textTertiary}
+                />
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -724,7 +549,15 @@ export default function HomeScreen() {
               </Text>
             </View>
           ) : (
-            <TransactionList transactions={filteredTransactions} limit={20} showFilter={false} />
+            <TransactionList transactions={visibleTransactions} showFilter={false} />
+          )}
+
+          {isFullLoaded && filteredTransactions.length > visibleCount && (
+            <View style={{ paddingTop: 16, paddingBottom: 8, alignItems: 'center' }}>
+              <Text style={[typography.caption, { color: colors.textTertiary, fontSize: 12 }]}>
+                Loading more…
+              </Text>
+            </View>
           )}
         </View>
       </ScrollView>
@@ -737,12 +570,13 @@ export default function HomeScreen() {
 const s = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flex: 1, zIndex: 10 },
-  scrollContent: { paddingBottom: 40 },
+  scrollContent: { paddingBottom: 120 },
   pinnedHeader: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5 },
   headerContentPadded: { paddingHorizontal: 16, paddingBottom: 0, paddingTop: Platform.OS === 'web' ? 10 : 0 },
   balanceBlock: { marginBottom: 0, marginTop: 10 },
   balanceLabelText: { fontFamily: 'Inter_400Regular', fontSize: 16, letterSpacing: -1.2 },
   balanceAmountRow: { flexDirection: 'row', alignItems: 'baseline' },
+  balanceSkeleton: { width: 170, height: 46, borderRadius: 12, marginTop: 6, marginBottom: 8, opacity: 0.7 },
   balanceInteger: { fontFamily: 'Inter_700Bold', fontSize: 48, fontWeight: '700', letterSpacing: -2, lineHeight: 56 },
   balanceDecimal: { fontFamily: 'Inter_400Regular', fontSize: 24, letterSpacing: -0.3, lineHeight: 56, marginLeft: 1 },
   miniBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },

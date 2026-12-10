@@ -1,8 +1,6 @@
-import { useIsFocused } from '@react-navigation/native';
 import React, { useState, useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { typography } from '../constants/typography';
-import { useBudgets } from '../store/budgetStore';
 import { useThemeStore } from '../store/themeStore';
 import { Transaction, useTransactions } from '../store/transactionStore';
 import { TransactionItem } from './transaction-item';
@@ -16,13 +14,11 @@ interface TransactionListProps {
 }
 
 export function TransactionList({ transactions, showFilter = true, limit }: TransactionListProps) {
-  const { colors } = useThemeStore();
-  const { budgets } = useBudgets();
-  const isFocused = useIsFocused();
+  const colors = useThemeStore(s => s.colors);
   const [activeFilter, setActiveFilter] = useState('All');
 
   // ── Running balance calculation (uses ALL transactions for accuracy) ──
-  const allTransactions = useTransactions().transactions;
+  const { transactions: allTransactions, markAsCompleted } = useTransactions();
   const runningBalanceMap = useMemo(() => {
     const completed = allTransactions.filter(tx => !tx.status || tx.status === 'completed');
     const sorted = [...completed].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -43,18 +39,23 @@ export function TransactionList({ transactions, showFilter = true, limit }: Tran
     });
   }, [transactions, activeFilter]);
 
-  const displayList = limit ? filtered.slice(0, limit) : filtered;
-
-  // Group by date
-  const grouped: { [key: string]: Transaction[] } = {};
-  displayList.forEach(tx => {
-    if (!grouped[tx.date]) grouped[tx.date] = [];
-    grouped[tx.date].push(tx);
-  });
-
-  const sortedDates = Object.keys(grouped).sort(
-    (a, b) => new Date(b).getTime() - new Date(a).getTime()
+  const displayList = useMemo(
+    () => (limit ? filtered.slice(0, limit) : filtered),
+    [filtered, limit]
   );
+
+  // Group by date (memoized so scrolling/filtering doesn't redo the work)
+  const { grouped, sortedDates } = useMemo(() => {
+    const g: { [key: string]: Transaction[] } = {};
+    displayList.forEach(tx => {
+      if (!g[tx.date]) g[tx.date] = [];
+      g[tx.date].push(tx);
+    });
+    const dates = Object.keys(g).sort(
+      (a, b) => new Date(b).getTime() - new Date(a).getTime()
+    );
+    return { grouped: g, sortedDates: dates };
+  }, [displayList]);
 
   const getRelativeDate = (dateStr: string) => {
     const today = new Date().toLocaleDateString('en-US', {
@@ -71,8 +72,6 @@ export function TransactionList({ transactions, showFilter = true, limit }: Tran
     if (dateStr === yesterday) return 'Yesterday';
     return dateStr;
   };
-
-  let globalIndex = 0;
 
   return (
     <View style={s.container}>
@@ -114,7 +113,6 @@ export function TransactionList({ transactions, showFilter = true, limit }: Tran
 
       <View style={s.list}>
         {sortedDates.map(date => {
-          const headerIndex = globalIndex++;
           return (
             <View key={date} style={s.dateGroup}>
               <View style={s.dateHeader}>
@@ -124,18 +122,13 @@ export function TransactionList({ transactions, showFilter = true, limit }: Tran
                 <View style={[s.headerLine, { backgroundColor: colors.separator }]} />
               </View>
               {grouped[date].map((item, i) => {
-                const itemIndex = globalIndex++;
                 return (
                   <TransactionItem
                     key={item.id}
                     item={item}
                     last={i === grouped[date].length - 1}
                     runningBalance={runningBalanceMap[item.id]}
-                    budgetName={
-                      item.budgetId
-                        ? budgets.find(b => b.id === item.budgetId)?.name
-                        : undefined
-                    }
+                    onMarkCompleted={markAsCompleted}
                   />
                 );
               })}

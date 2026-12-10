@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export type ThemeMode = 'dark' | 'light' | 'light-dark-nav' | 'dark-light-nav';
+export type ThemeMode = 'light' | 'dark';
 
 export interface ThemeColors {
   bg: string;
@@ -86,21 +86,13 @@ const beltDark = {
 };
 
 export const themes: Record<ThemeMode, { isDark: boolean; colors: ThemeColors }> = {
-  'dark': {
-    isDark: true,
-    colors: { ...baseDark, ...navDark, ...beltDark },
-  },
   'light': {
     isDark: false,
     colors: { ...baseLight, ...navLight, ...beltLight },
   },
-  'light-dark-nav': {
-    isDark: false,
-    colors: { ...baseLight, ...navDark, ...beltDark },
-  },
-  'dark-light-nav': {
+  'dark': {
     isDark: true,
-    colors: { ...baseDark, ...navLight, ...beltLight },
+    colors: { ...baseDark, ...navDark, ...beltDark },
   },
 };
 
@@ -114,13 +106,13 @@ interface ThemeStore {
   toggleSound: () => void;
 }
 
-const themeOrder: ThemeMode[] = ['light-dark-nav', 'light', 'dark', 'dark-light-nav'];
+const themeOrder: ThemeMode[] = ['light', 'dark'];
 
 export const useThemeStore = create<ThemeStore>()(
   persist(
     (set) => ({
-      mode: 'light-dark-nav',
-      ...themes['light-dark-nav'],
+      mode: 'light',
+      ...themes['light'],
       soundEnabled: true,
       
       setMode: (newMode) => set({ mode: newMode, ...themes[newMode] }),
@@ -132,7 +124,7 @@ export const useThemeStore = create<ThemeStore>()(
       toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
     }),
     {
-      name: 'theme-storage-vfinal-4', // Hard reset for the pure white update
+      name: 'theme-storage-vfinal-5', // Hard reset for the pure white update
       storage: createJSONStorage(() => AsyncStorage),
     }
   )

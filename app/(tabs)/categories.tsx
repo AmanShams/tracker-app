@@ -85,7 +85,7 @@ export default function CategoriesScreen() {
       <View style={[s.pinnedHeader, { backgroundColor: colors.bg }]} onLayout={onPinnedLayout}>
         <SafeAreaView>
           <View style={s.headerContentPadded}>
-            <MainHeader actions={[{ icon: 'settings-outline' }]} />
+            <MainHeader />
             <View style={s.titleRow}>
               <Text style={[typography.headingLarge, { fontSize: 28, lineHeight: 34, color: colors.text }]}>Categories</Text>
               <TouchableOpacity
