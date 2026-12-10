@@ -98,7 +98,7 @@ function CustomTabBar({ state, navigation }: any) {
         }}
         style={[styles.fab, { backgroundColor: colors.text }]}
       >
-        <AppIcon name="plus" size={30} color={colors.bg} strokeWidth={2} />
+        <AppIcon name="plus" size={35} color={colors.bg} strokeWidth={2} />
       </AnimatedScale>
     </View>
   );

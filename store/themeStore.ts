@@ -35,7 +35,7 @@ const baseLight = {
   textTertiary: '#C7C7CC',
   border: '#E8E8ED',
   cardBorder: '#f8f8f8',
-  primary: '#111111',
+  primary: '#fbbf24',
   separator: '#F0F0F3',
   accent: '#7C6EEA',
   green: '#16A34A',

@@ -19,12 +19,22 @@ interface BottomSheetProps {
   onClose: () => void;
   /** Height of the sheet as a fraction of the screen (0–1). */
   heightRatio?: number;
+  /** Custom sheet surface color. Defaults to the theme background. */
+  backgroundColor?: string;
+  /** Render above other sheets (absolute fill). */
+  overlay?: boolean;
 }
 
 const DISMISS_DISTANCE = 120;
 const DISMISS_VELOCITY = 0.8;
 
-export function BottomSheet({ children, onClose, heightRatio = 0.86 }: BottomSheetProps) {
+export function BottomSheet({
+  children,
+  onClose,
+  heightRatio = 0.86,
+  backgroundColor,
+  overlay = false,
+}: BottomSheetProps) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useThemeStore();
@@ -115,7 +125,7 @@ export function BottomSheet({ children, onClose, heightRatio = 0.86 }: BottomShe
   );
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, overlay && styles.overlay]}>
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { opacity: backdrop }]}
@@ -141,7 +151,7 @@ export function BottomSheet({ children, onClose, heightRatio = 0.86 }: BottomShe
           styles.sheet,
           {
             height: sheetHeight,
-            backgroundColor: colors.bg,
+            backgroundColor: backgroundColor ?? colors.bg,
             borderColor: colors.border,
             paddingBottom: Math.max(insets.bottom, 12),
             transform: [{ translateY }],
@@ -169,6 +179,14 @@ export function BottomSheet({ children, onClose, heightRatio = 0.86 }: BottomShe
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 100,
+  },
   sheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,

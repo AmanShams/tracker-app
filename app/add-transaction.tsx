@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { FormHeader } from '../components/form-header';
+import { CreateTransactionForm } from '../components/create-transaction-form';
 import { BottomSheet } from '../components/ui/bottom-sheet';
 
 import { Category, useCategories } from '../store/categoryStore';
@@ -31,7 +32,7 @@ const STATUS_OPTIONS: { value: TransactionStatus; label: string; icon: string }[
   { value: 'scheduled', label: 'Scheduled', icon: 'calendar-outline' },
 ];
 
-export default function AddTransactionScreen() {
+function EditTransactionForm() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     type?: 'income' | 'expense';
@@ -543,6 +544,14 @@ export default function AddTransactionScreen() {
       </View>
     </BottomSheet>
   );
+}
+
+export default function AddTransactionScreen() {
+  const params = useLocalSearchParams<{ editId?: string; type?: TransactionType }>();
+  if (params.editId) {
+    return <EditTransactionForm />;
+  }
+  return <CreateTransactionForm initialType={params.type} />;
 }
 
 // ─── Styles ──────────────────────────────────────────────────────────────
