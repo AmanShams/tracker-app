@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Github, Figma, Mail, Twitter } from '@thesvg/react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -14,6 +13,7 @@ import {
   View
 } from 'react-native';
 import { AnimatedWobble } from './animated-wobble';
+import { CategoryIcon } from './category-icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Category, useCategories } from '../store/categoryStore';
@@ -234,7 +234,7 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
                       },
                     ]}
                   >
-                    <Text style={[s.typeText, { color: keyText }]}>{meta.label}</Text>
+                    <Text style={[s.typeText, { color: active ? '#111111' : keyText }]}>{meta.label}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -465,22 +465,7 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
                       { backgroundColor: `${category.color}1F` },
                     ]}
                   >
-                    <View
-                      style={[
-                        { width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-                        { backgroundColor: category.color },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          { fontFamily: 'Inter_600SemiBold', fontSize: 12, color: category.color === '#FF3B30' ? '#FFFFFF' : '#111111' },
-                        ]}
-                      >
-                        {category.name.substring(0, 2)}
-                      </Text>
-                    </View>
-                    {/* theSVG icon placeholder - replace with specific icon import */}
-                    {/* <Github size={20} color={category.color} /> */}
+                    <CategoryIcon name={category.icon} size={20} color={category.color} />
                   </View>
                   <Text
                     style={[s.categoryName, { color: colors.text }]}

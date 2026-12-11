@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
@@ -13,6 +12,7 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
+import { CategoryIcon } from '../components/category-icon';
 import { FormHeader } from '../components/form-header';
 import { typography } from '../constants/typography';
 import { CategoryType, useCategories } from '../store/categoryStore';
@@ -152,7 +152,7 @@ export default function CreateCategoryScreen() {
                       selectedIcon === icon && { backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7' }
                     ]}
                   >
-                    <Ionicons name={icon as any} size={22} color={selectedIcon === icon ? colors.text : colors.textSecondary} />
+                    <CategoryIcon name={icon} size={22} color={selectedIcon === icon ? colors.text : colors.textSecondary} />
                   </TouchableOpacity>
                 ))}
               </View>

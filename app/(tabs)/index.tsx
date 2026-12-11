@@ -21,6 +21,9 @@ import {
 } from 'react-native';
 
 import { typography } from '@/constants/typography';
+import { AnimatedWobble } from '../../components/animated-wobble';
+import { CategoryIcon } from '../../components/category-icon';
+import { BottomSheet } from '../../components/ui/bottom-sheet';
 import { MainHeader } from '../../components/main-header';
 import { TransactionList } from '../../components/transaction-list';
 import { useThemeStore } from '../../store/themeStore';
@@ -217,7 +220,7 @@ function BalanceCard() {
                 {scheduledIncomeTxs.map((tx, i) => (
                   <View key={tx.id} style={[s.breakdownTxRow, i === 0 && { marginTop: 2 }]}>
                     <View style={s.breakdownTxLeft}>
-                      <Ionicons name={tx.categoryIcon as any} size={11} color={tx.categoryColor} style={{ marginRight: 2 }} />
+                      <CategoryIcon name={tx.categoryIcon} size={11} color={tx.categoryColor} style={{ marginRight: 2 }} />
                       <Text style={[s.breakdownTxName, { color: colors.text }]} numberOfLines={1}>
                         {tx.name}
                       </Text>
@@ -242,7 +245,7 @@ function BalanceCard() {
                 {scheduledExpenseTxs.map((tx, i) => (
                   <View key={tx.id} style={[s.breakdownTxRow, i === 0 && { marginTop: 2 }]}>
                     <View style={s.breakdownTxLeft}>
-                      <Ionicons name={tx.categoryIcon as any} size={11} color={tx.categoryColor} style={{ marginRight: 2 }} />
+                      <CategoryIcon name={tx.categoryIcon} size={11} color={tx.categoryColor} style={{ marginRight: 2 }} />
                       <Text style={[s.breakdownTxName, { color: colors.text }]} numberOfLines={1}>
                         {tx.name}
                       </Text>
@@ -404,15 +407,14 @@ export default function HomeScreen() {
             {FILTERS.map(f => {
               const isActive = f === activeFilter;
               return (
-                <TouchableOpacity
+                <AnimatedWobble
                   key={f}
                   onPress={() => setActiveFilter(f)}
-                  activeOpacity={0.7}
-                  style={[
+                  containerStyle={[
                     s.filterPill,
                     { backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 1 },
                     isActive && {
-                      backgroundColor: colors.bg,
+                      backgroundColor: colors.accent + '12',
                       borderColor: colors.accent,
                     },
                   ]}
@@ -420,126 +422,53 @@ export default function HomeScreen() {
                   <Text
                     style={[
                       isActive ? typography.filterActive : typography.filterInactive,
-                      { color: isActive ? colors.accent : colors.textSecondary },
+                      { color: isActive ? colors.accent : colors.textSecondary, fontSize: 14 },
                     ]}
                   >
                     {f}
                   </Text>
-                </TouchableOpacity>
+                </AnimatedWobble>
               );
             })}
 
             {allCategoryNames.length > 0 && (
-              <TouchableOpacity
-                onPress={() => setCategoryDropdownOpen(o => !o)}
-                activeOpacity={0.7}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  borderRadius: 12,
-                  backgroundColor: hiddenCategories.size > 0 ? colors.accent + '20' : colors.bg,
-                  borderColor: hiddenCategories.size > 0 ? colors.accent : colors.border,
-                  borderWidth: 1,
-                }}
+              <AnimatedWobble
+                onPress={() => setCategoryDropdownOpen(true)}
+                containerStyle={[
+                  s.filterPill,
+                  s.categoryPill,
+                  {
+                    backgroundColor: hiddenCategories.size > 0 ? colors.accent + '12' : colors.bg,
+                    borderColor: hiddenCategories.size > 0 ? colors.accent : colors.border,
+                    borderWidth: 1,
+                  },
+                ]}
               >
-                <Ionicons
-                  name="funnel-outline"
-                  size={13}
-                  color={hiddenCategories.size > 0 ? colors.accent : colors.textSecondary}
-                />
-                <Text
-                  style={[
-                    typography.caption,
-                    {
-                      color: hiddenCategories.size > 0 ? colors.accent : colors.textSecondary,
-                      fontSize: 11,
-                      fontFamily: hiddenCategories.size > 0 ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                    },
-                  ]}
-                >
-                  {hiddenCategories.size > 0
-                    ? `${allCategoryNames.length - hiddenCategories.size}/${allCategoryNames.length}`
-                    : 'Category'}
-                </Text>
-                <Ionicons
-                  name={categoryDropdownOpen ? 'chevron-up' : 'chevron-down'}
-                  size={10}
-                  color={hiddenCategories.size > 0 ? colors.accent : colors.textTertiary}
-                />
-              </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Ionicons
+                    name="funnel-outline"
+                    size={14}
+                    color={hiddenCategories.size > 0 ? colors.accent : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      typography.caption,
+                      {
+                        color: hiddenCategories.size > 0 ? colors.accent : colors.textSecondary,
+                        fontSize: 13,
+                        fontFamily: hiddenCategories.size > 0 ? 'Inter_600SemiBold' : 'Inter_500Medium',
+                      },
+                    ]}
+                  >
+                    {hiddenCategories.size > 0
+                      ? `${allCategoryNames.length - hiddenCategories.size}/${allCategoryNames.length}`
+                      : 'Category'}
+                  </Text>
+                </View>
+              </AnimatedWobble>
             )}
           </View>
         </View>
-
-        {/* Category filter dropdown */}
-        {categoryDropdownOpen && allCategoryNames.length > 0 && (
-          <View style={{ position: 'relative', height: 0, zIndex: 50 }}>
-            <Pressable onPress={() => setCategoryDropdownOpen(false)} style={{ position: 'absolute', top: -1000, left: -1000, right: -1000, bottom: -1000 }} />
-            <View
-              style={{
-                position: 'absolute',
-                top: 0,
-                right: 14,
-                backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
-                borderRadius: 12,
-                borderWidth: 0.5,
-                borderColor: colors.separator,
-                paddingVertical: 4,
-                minWidth: 170,
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: isDark ? 0.3 : 0.15,
-                shadowRadius: 12,
-                elevation: 10,
-              }}
-            >
-              <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled>
-                {allCategoryNames.map(name => {
-                  const hidden = hiddenCategories.has(name);
-                  return (
-                    <Pressable
-                      key={name}
-                      onPress={() => toggleCategoryFilter(name)}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 8,
-                        paddingHorizontal: 12,
-                        paddingVertical: 8,
-                        opacity: hidden ? 0.5 : 1,
-                      }}
-                    >
-                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: categoryColors[name] || colors.text }} />
-                      <Text
-                        style={[
-                          typography.caption,
-                          {
-                            flex: 1,
-                            color: hidden ? colors.textTertiary : colors.text,
-                            fontSize: 12,
-                            fontFamily: hidden ? 'Inter_400Regular' : 'Inter_500Medium',
-                            textDecorationLine: hidden ? 'line-through' : 'none',
-                          },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {name}
-                      </Text>
-                      <Ionicons
-                        name={hidden ? 'eye-off-outline' : 'eye-outline'}
-                        size={14}
-                        color={hidden ? colors.textTertiary : colors.textSecondary}
-                      />
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          </View>
-        )}
 
         <View style={[s.txListBody, { backgroundColor: colors.bg }]}>
           {!isFullLoaded ? (
@@ -561,6 +490,72 @@ export default function HomeScreen() {
           )}
         </View>
       </ScrollView>
+
+      {categoryDropdownOpen && allCategoryNames.length > 0 && (
+        <BottomSheet overlay heightRatio={0.55} onClose={() => setCategoryDropdownOpen(false)}>
+          <View style={s.sheetContent}>
+            <View style={s.sheetHeader}>
+              <Text style={[typography.headingMedium, { color: colors.text }]}>Filter categories</Text>
+              {hiddenCategories.size > 0 && (
+                <Pressable onPress={() => setHiddenCategories(new Set())} hitSlop={8}>
+                  <Text style={[typography.caption, { color: colors.accent, fontSize: 13, fontFamily: 'Inter_600SemiBold' }]}>
+                    Show all
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+            <Text style={[typography.caption, { color: colors.textTertiary, fontSize: 12, marginBottom: 6 }]}>
+              Tap a category to hide or show it
+            </Text>
+
+            <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
+              {allCategoryNames.map(name => {
+                const hidden = hiddenCategories.has(name);
+                return (
+                  <Pressable
+                    key={name}
+                    onPress={() => toggleCategoryFilter(name)}
+                    style={[s.sheetRow, { borderBottomColor: colors.separator }]}
+                  >
+                    <View style={[s.sheetDot, { backgroundColor: categoryColors[name] || colors.text }]} />
+                    <Text
+                      style={[
+                        typography.body,
+                        {
+                          flex: 1,
+                          color: hidden ? colors.textTertiary : colors.text,
+                          textDecorationLine: hidden ? 'line-through' : 'none',
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {name}
+                    </Text>
+                    <View
+                      style={[
+                        s.sheetCheck,
+                        {
+                          borderColor: hidden ? colors.border : colors.accent,
+                          backgroundColor: hidden ? 'transparent' : colors.accent,
+                        },
+                      ]}
+                    >
+                      {!hidden && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <Pressable
+              onPress={() => setCategoryDropdownOpen(false)}
+              style={[s.sheetDone, { backgroundColor: colors.accent }]}
+            >
+              <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 15, color: '#FFFFFF' }}>Done</Text>
+            </Pressable>
+          </View>
+        </BottomSheet>
+      )}
     </View>
   );
 }
@@ -627,5 +622,32 @@ const s = StyleSheet.create({
   txSectionHeaderSticky: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 14, paddingTop: 20 },
   txHeaderMain: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   txListBody: { paddingHorizontal: 14, paddingBottom: 40, zIndex: 5 },
-  filterPill: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 100 },
+  filterPill: { paddingHorizontal: 18, paddingVertical: 9, borderRadius: 100 },
+  categoryPill: { marginLeft: 'auto' },
+  sheetContent: { flex: 1, paddingHorizontal: 20, paddingTop: 4 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 },
+  sheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 13,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sheetDot: { width: 10, height: 10, borderRadius: 5 },
+  sheetCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetDone: {
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+    marginBottom: 6,
+  },
 });

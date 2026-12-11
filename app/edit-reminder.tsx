@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
+import { CategoryIcon } from '../components/category-icon';
 import { MainHeader } from '../components/main-header';
 
 import { typography } from '@/constants/typography';
@@ -163,7 +164,7 @@ export default function EditReminderScreen() {
                 categoryId === cat.id && { backgroundColor: colors.accent }
               ]}
             >
-              <Ionicons name={cat.icon as any} size={14} color={categoryId === cat.id ? '#FFF' : cat.color} />
+              <CategoryIcon name={cat.icon} size={14} color={categoryId === cat.id ? '#FFF' : cat.color} />
               <Text style={[s.catPillText, { color: categoryId === cat.id ? '#FFF' : colors.textSecondary }]}>{cat.name}</Text>
             </TouchableOpacity>
           ))}

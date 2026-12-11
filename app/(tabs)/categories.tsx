@@ -15,6 +15,7 @@ import {
 
 import { typography } from '@/constants/typography';
 import { useIsFocused } from '@react-navigation/native';
+import { CategoryIcon } from '../../components/category-icon';
 import { ConfirmModal } from '../../components/confirm-modal';
 import { MainHeader } from '../../components/main-header';
 import { CategoryType, useCategories } from '../../store/categoryStore';
@@ -123,7 +124,7 @@ export default function CategoriesScreen() {
                         backgroundColor: isDark ? '#1C1C1E' : '#F5F5F7',
                         borderColor: isDark ? '#2C2C2E' : '#E8E8ED'
                       }]}>
-                        <Ionicons name={item.icon as any} size={15} color={item.color} />
+                        <CategoryIcon name={item.icon} size={15} color={item.color} />
                       </View>
                     </View>
                     <View style={s.textSide}>

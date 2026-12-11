@@ -18,6 +18,7 @@ function CustomTabBar({ state, navigation }: any) {
   const colors = useThemeStore(s => s.colors);
   const isDark = useThemeStore(s => s.isDark);
   const router = useRouter();
+  const foreground = isDark ? '#FFFFFF' : '#111111';
 
   const handleTabPress = (routeName: string) => {
     const route = state.routes.find((r: any) => r.name === routeName);
@@ -35,23 +36,17 @@ function CustomTabBar({ state, navigation }: any) {
     }
   };
 
-  const rim = isDark ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.18)';
+  const rim = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,17,17,0.08)';
 
   return (
     <View pointerEvents="box-none" style={[styles.wrapper, { backgroundColor: "transparent" }]}>
       <View style={styles.pill}>
         <BlurView
-          intensity={isDark ? 55 : 70}
-          tint={isDark ? 'light' : 'dark'}
+          intensity={isDark ? 30 : 20}
+          tint={isDark ? 'dark' : 'light'}
+          blurReductionFactor={2}
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, styles.glassClip]}
-        />
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            styles.glassClip,
-            // { backgroundColor: `${colors.text}AA` },
-          ]}
         />
         <View
           pointerEvents="none"
@@ -82,7 +77,7 @@ function CustomTabBar({ state, navigation }: any) {
                 name={tab.icon}
                 size={25}
                 filled={isFocused}
-                color={colors.bg}
+                color={foreground}
               />
             </AnimatedScale>
           );
@@ -96,9 +91,14 @@ function CustomTabBar({ state, navigation }: any) {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
           router.push('/add-transaction');
         }}
-        style={[styles.fab, { backgroundColor: colors.text }]}
+        style={[styles.fab, { backgroundColor: foreground }]}
       >
-        <AppIcon name="plus" size={35} color={colors.bg} strokeWidth={2} />
+        <AppIcon
+          name="plus"
+          size={35}
+          color={isDark ? '#111111' : '#FFFFFF'}
+          strokeWidth={2}
+        />
       </AnimatedScale>
     </View>
   );
@@ -138,13 +138,18 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 28 : 14,
   },
   pill: {
-    width: 240, // ← fixed width keeps it compact & centered
+    width: 200, // ← fixed width keeps it compact & centered
     flexDirection: 'row',
     alignItems: 'center',
     height: 68,
     borderRadius: 34,
     paddingHorizontal: 2,
     paddingVertical: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    elevation: 8,
   },
   glassClip: {
     borderRadius: 34,

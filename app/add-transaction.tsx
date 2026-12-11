@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { CategoryIcon } from '../components/category-icon';
 import { FormHeader } from '../components/form-header';
 import { CreateTransactionForm } from '../components/create-transaction-form';
 import { BottomSheet } from '../components/ui/bottom-sheet';
@@ -352,7 +353,7 @@ function EditTransactionForm() {
                     ]}
                   >
                     <View style={[s.catIcon, { backgroundColor: cat.color }]}>
-                      <Ionicons name={cat.icon as any} size={12} color="#FFF" />
+                      <CategoryIcon name={cat.icon} size={12} color="#FFF" />
                     </View>
                     <Text
                       style={[

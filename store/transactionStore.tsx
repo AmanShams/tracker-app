@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { brandIconForName } from '../utils/brandIcons';
 import { generateId } from '../utils/generateId';
 
 const STORAGE_KEY = 'transactions_data';
@@ -240,6 +241,7 @@ export function TransactionProvider({ children }: { children: React.ReactNode })
           date: String(tx.date || ''),
           tags: Array.isArray(tx.tags) ? tx.tags : [],
           notes: tx.notes || '',
+          categoryIcon: brandIconForName(tx.categoryName) || tx.categoryIcon,
         }));
 
         setTransactions(prev => (prev.length === 0 ? parsed : prev));

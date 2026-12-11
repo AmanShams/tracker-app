@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { brandIconForName } from '../utils/brandIcons';
 import { generateId, formatDateShort } from '../utils/generateId';
 
 const STORAGE_KEY = 'categories_data';
@@ -53,6 +54,21 @@ const DEFAULT_CATEGORIES: Category[] = [
   { id: '17', name: 'Electronics & Gadgets', icon: 'headset-outline', color: '#6B7280', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 16, createdAt: "Apr 19, '26" },
   { id: '18', name: 'Miscellaneous', icon: 'help-circle-outline', color: '#9CA3AF', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 17, createdAt: "Apr 19, '26" },
   { id: 'notification-fixed', name: 'From Notifications', icon: 'notifications-outline', color: '#6366F1', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 18, createdAt: "Apr 19, '26" },
+  // Tech & subscriptions
+  { id: 'tech-claude', name: 'Claude', icon: 'brand:claude', color: '#D97757', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 19, createdAt: "Apr 19, '26" },
+  { id: 'tech-aws', name: 'AWS', icon: 'brand:aws', color: '#faa615', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 20, createdAt: "Apr 19, '26" },
+  { id: 'tech-netflix', name: 'Netflix', icon: 'brand:netflix', color: '#E50914', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 21, createdAt: "Apr 19, '26" },
+  { id: 'tech-deepseek', name: 'DeepSeek', icon: 'brand:deepseek', color: '#4D6BFE', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 22, createdAt: "Apr 19, '26" },
+  { id: 'tech-chatgpt', name: 'ChatGPT', icon: 'brand:openai', color: '#10A37F', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 23, createdAt: "Apr 19, '26" },
+  { id: 'tech-github', name: 'GitHub', icon: 'brand:github', color: '#6B7280', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 24, createdAt: "Apr 19, '26" },
+  { id: 'tech-vercel', name: 'Vercel', icon: 'brand:vercel', color: '#111111', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 25, createdAt: "Apr 19, '26" },
+  { id: 'tech-figma', name: 'Figma', icon: 'brand:figma', color: '#A259FF', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 26, createdAt: "Apr 19, '26" },
+  { id: 'tech-spotify', name: 'Spotify', icon: 'brand:spotify', color: '#1DB954', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 27, createdAt: "Apr 19, '26" },
+  { id: 'tech-youtube', name: 'YouTube Premium', icon: 'brand:youtube', color: '#FF0000', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 28, createdAt: "Apr 19, '26" },
+  { id: 'tech-icloud', name: 'iCloud', icon: 'brand:apple', color: '#0A84FF', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 29, createdAt: "Apr 19, '26" },
+  { id: 'tech-google-one', name: 'Google One', icon: 'brand:google', color: '#4285F4', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 30, createdAt: "Apr 19, '26" },
+  { id: 'tech-notion', name: 'Notion', icon: 'brand:notion', color: '#9CA3AF', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 31, createdAt: "Apr 19, '26" },
+  { id: 'tech-adobe', name: 'Adobe', icon: 'brand:adobe', color: '#FF3B30', type: 'expense', parentId: null, isSystem: true, isArchived: false, sortOrder: 32, createdAt: "Apr 19, '26" },
 ];
 
 export function CategoryProvider({ children }: { children: React.ReactNode }) {
@@ -70,8 +86,12 @@ export function CategoryProvider({ children }: { children: React.ReactNode }) {
         const storedCategories = await AsyncStorage.getItem(STORAGE_KEY);
         if (storedCategories) {
           const parsed: Category[] = JSON.parse(storedCategories);
+          const normalized = parsed.map(c => {
+            const brandIcon = brandIconForName(c.name);
+            return brandIcon && c.icon !== brandIcon ? { ...c, icon: brandIcon } : c;
+          });
           // Merge to ensure new defaults exist
-          const merged = [...parsed];
+          const merged = [...normalized];
           DEFAULT_CATEGORIES.forEach(def => {
             if (!merged.some(c => c.name === def.name || c.id === def.id)) {
               merged.push(def);

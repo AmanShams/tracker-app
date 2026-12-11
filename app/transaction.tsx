@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import { CategoryIcon } from '../components/category-icon';
 import { BottomSheet } from '../components/ui/bottom-sheet';
 import { useThemeStore } from '../store/themeStore';
 import { TransactionStatus, useTransactions } from '../store/transactionStore';
@@ -146,11 +147,7 @@ export default function TransactionDetailScreen() {
 
         <View style={s.hero}>
           <View style={[s.heroIcon, { backgroundColor: iconColor + '1F' }]}>
-            <Ionicons
-              name={(tx.categoryIcon || 'pricetag-outline') as any}
-              size={40}
-              color={iconColor}
-            />
+            <CategoryIcon name={tx.categoryIcon} size={40} color={iconColor} />
           </View>
           <Text style={[s.title, { color: colors.text }]} numberOfLines={2}>
             {tx.name}

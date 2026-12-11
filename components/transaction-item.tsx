@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { CategoryIcon } from './category-icon';
 import { typography } from '../constants/typography';
 import { useThemeStore } from '../store/themeStore';
 import { Transaction, TransactionStatus } from '../store/transactionStore';
@@ -83,8 +84,8 @@ export const TransactionItem = React.memo(function TransactionItem({ item, last,
               backgroundColor: isDark ? '#1C1C1E' : '#F5F5F7',
               borderColor: isDark ? '#2C2C2E' : '#E8E8ED',
             }]}>
-              <Ionicons
-                name={item.categoryIcon as any}
+              <CategoryIcon
+                name={item.categoryIcon}
                 size={15}
                 color={isFromNotification ? '#F59E0B' : item.categoryColor}
               />
