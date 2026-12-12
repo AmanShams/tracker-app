@@ -1,7 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryIcon } from '../components/category-icon';
 import { BottomSheet } from '../components/ui/bottom-sheet';
@@ -57,7 +66,10 @@ export default function TransactionDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { transactions, markAsCompleted } = useTransactions();
   const { wallets } = useWallets();
-  const { colors } = useThemeStore();
+  const { colors, isDark } = useThemeStore();
+  const { height: screenHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [contentHeight, setContentHeight] = useState(0);
 
   const tx = useMemo(() => transactions.find(t => t.id === id), [transactions, id]);
   const wallet = useMemo(
@@ -106,12 +118,19 @@ export default function TransactionDetailScreen() {
     days !== null && days >= 0 ? ` (in ${days} ${days === 1 ? 'day' : 'days'})` : ''
   }`;
 
+  // Fit the sheet to the content instead of a fixed height.
+  const sheetRatio = contentHeight
+    ? Math.min(0.94, (contentHeight + 18 + Math.max(insets.bottom, 12)) / screenHeight)
+    : 0.84;
+  const rim = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,17,17,0.08)';
+
   return (
-    <BottomSheet onClose={() => router.back()} heightRatio={0.84}>
+    <BottomSheet onClose={() => router.back()} heightRatio={sheetRatio}>
       <ScrollView
         style={s.scroll}
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
+        onContentSizeChange={(_w, h) => setContentHeight(h)}
         bounces
       >
         <View style={s.topRow}>
@@ -139,8 +158,18 @@ export default function TransactionDetailScreen() {
                 params: { editId: tx.id },
               })
             }
-            style={[s.editPill, { backgroundColor: colors.surface }]}
+            style={[s.editPill, { borderColor: rim }]}
           >
+            <BlurView
+              intensity={isDark ? 30 : 20}
+              tint={isDark ? 'dark' : 'light'}
+              experimentalBlurMethod="dimezisBlurView"
+              style={StyleSheet.absoluteFill}
+            />
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, s.editRim, { borderColor: rim }]}
+            />
             <Text style={[s.editText, { color: colors.text }]}>Edit</Text>
           </TouchableOpacity>
         </View>
@@ -217,7 +246,7 @@ export default function TransactionDetailScreen() {
 
 const s = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24 },
+  content: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 14 },
 
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   statusPill: {
@@ -230,10 +259,17 @@ const s = StyleSheet.create({
   },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, letterSpacing: -0.1 },
-  editPill: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
+  editPill: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  editRim: { borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
   editText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, letterSpacing: -0.2 },
 
-  hero: { alignItems: 'center', marginTop: 14 },
+  hero: { alignItems: 'center', marginTop: 10 },
   heroIcon: {
     width: 86,
     height: 86,
@@ -256,12 +292,12 @@ const s = StyleSheet.create({
     textAlign: 'center',
   },
 
-  group: { marginTop: 22, borderRadius: 18, paddingHorizontal: 16 },
+  group: { marginTop: 16, borderRadius: 18, paddingHorizontal: 16 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
+    paddingVertical: 12,
     gap: 16,
   },
   rowLabel: { fontFamily: 'Inter_400Regular', fontSize: 13, letterSpacing: -0.1 },
@@ -278,7 +314,7 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
+    marginTop: 10,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
