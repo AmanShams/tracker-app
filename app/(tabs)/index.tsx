@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -22,6 +23,8 @@ import {
 } from 'react-native';
 
 import { typography } from '@/constants/typography';
+import { useRouter } from 'expo-router';
+import { ActionPopup } from '../../components/action-popup';
 import { AnimatedWobble } from '../../components/animated-wobble';
 import { CategoryIcon } from '../../components/category-icon';
 import { MainHeader } from '../../components/main-header';
@@ -29,7 +32,7 @@ import { TransactionList } from '../../components/transaction-list';
 import { AppIcon } from '../../components/ui/app-icon';
 import { GlassIconButton } from '../../components/ui/glass-icon-button';
 import { useThemeStore } from '../../store/themeStore';
-import { useTransactions } from '../../store/transactionStore';
+import { Transaction, useTransactions } from '../../store/transactionStore';
 
 const SCREEN_W = Dimensions.get('window').width;
 
@@ -295,8 +298,10 @@ function BalanceCard() {
 // ─── Main Screen ─────────────────────────────────────────────────────────
 
 export default function HomeScreen() {
-  const { transactions, isFullLoaded } = useTransactions();
+  const { transactions, isFullLoaded, deleteTransaction } = useTransactions();
   const { isDark, colors } = useThemeStore();
+  const router = useRouter();
+  const [menuTx, setMenuTx] = useState<Transaction | null>(null);
   const glassBg = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(17,17,17,0.07)';
   const glassActiveBg = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(17,17,17,0.14)';
   const glassRim = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,17,17,0.08)';
@@ -490,7 +495,14 @@ export default function HomeScreen() {
               </Text>
             </View>
           ) : (
-            <TransactionList transactions={visibleTransactions} showFilter={false} />
+            <TransactionList
+              transactions={visibleTransactions}
+              showFilter={false}
+              onLongPressItem={item => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
+                setMenuTx(item);
+              }}
+            />
           )}
 
           {isFullLoaded && filteredTransactions.length > visibleCount && (
@@ -582,6 +594,41 @@ export default function HomeScreen() {
           </Pressable>
         </Modal>
       )}
+
+      <ActionPopup
+        visible={!!menuTx}
+        onClose={() => setMenuTx(null)}
+        icon={
+          menuTx ? (
+            <View
+              style={[
+                s.txMenuIcon,
+                { backgroundColor: `${menuTx.categoryColor || colors.accent}1F` },
+              ]}
+            >
+              <CategoryIcon
+                name={menuTx.categoryIcon}
+                size={30}
+                color={menuTx.categoryColor || colors.accent}
+              />
+            </View>
+          ) : null
+        }
+        title={menuTx?.name || ''}
+        subtitle={menuTx ? `${menuTx.categoryName} · ${menuTx.time}` : undefined}
+        onEdit={() => {
+          if (!menuTx) return;
+          const id = menuTx.id;
+          setMenuTx(null);
+          router.push({ pathname: '/add-transaction', params: { editId: id } });
+        }}
+        onDelete={() => {
+          if (!menuTx) return;
+          const id = menuTx.id;
+          setMenuTx(null);
+          deleteTransaction(id);
+        }}
+      />
     </View>
   );
 }
@@ -590,6 +637,13 @@ export default function HomeScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1 },
+  txMenuIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   scroll: { flex: 1, zIndex: 10 },
   scrollContent: { paddingBottom: 120 },
   pinnedHeader: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5 },

@@ -13,6 +13,7 @@ interface TransactionItemProps {
   last?: boolean;
   runningBalance?: number;
   onMarkCompleted: (id: string) => void;
+  onLongPress?: (item: Transaction) => void;
 }
 
 /** Map non-pending/scheduled statuses to badge config (pending & scheduled use circle indicators instead) */
@@ -28,7 +29,13 @@ function statusBadge(status: TransactionStatus, colors: any): { icon: string; la
   }
 }
 
-export const TransactionItem = React.memo(function TransactionItem({ item, last, runningBalance, onMarkCompleted }: TransactionItemProps) {
+export const TransactionItem = React.memo(function TransactionItem({
+  item,
+  last,
+  runningBalance,
+  onMarkCompleted,
+  onLongPress,
+}: TransactionItemProps) {
   const isIncome = item.type === 'income';
   const isDark = useThemeStore(s => s.isDark);
   const colors = useThemeStore(s => s.colors);
@@ -59,6 +66,8 @@ export const TransactionItem = React.memo(function TransactionItem({ item, last,
     <View>
       <TouchableOpacity
         activeOpacity={0.7}
+        delayLongPress={280}
+        onLongPress={() => onLongPress?.(item)}
         onPress={() =>
           router.push({
             pathname: '/transaction',

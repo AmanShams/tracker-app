@@ -11,9 +11,15 @@ interface TransactionListProps {
   transactions: Transaction[];
   showFilter?: boolean;
   limit?: number;
+  onLongPressItem?: (item: Transaction) => void;
 }
 
-export function TransactionList({ transactions, showFilter = true, limit }: TransactionListProps) {
+export function TransactionList({
+  transactions,
+  showFilter = true,
+  limit,
+  onLongPressItem,
+}: TransactionListProps) {
   const colors = useThemeStore(s => s.colors);
   const [activeFilter, setActiveFilter] = useState('All');
 
@@ -129,6 +135,7 @@ export function TransactionList({ transactions, showFilter = true, limit }: Tran
                     last={i === grouped[date].length - 1}
                     runningBalance={runningBalanceMap[item.id]}
                     onMarkCompleted={markAsCompleted}
+                    onLongPress={onLongPressItem}
                   />
                 );
               })}

@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
@@ -122,7 +121,9 @@ export default function TransactionDetailScreen() {
   const sheetRatio = contentHeight
     ? Math.min(0.94, (contentHeight + 18 + Math.max(insets.bottom, 12)) / screenHeight)
     : 0.84;
-  const rim = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,17,17,0.08)';
+  // Same values as the income/expense filter pills on the home list.
+  const glassBg = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(17,17,17,0.07)';
+  const glassRim = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,17,17,0.08)';
 
   return (
     <BottomSheet onClose={() => router.back()} heightRatio={sheetRatio}>
@@ -158,18 +159,11 @@ export default function TransactionDetailScreen() {
                 params: { editId: tx.id },
               })
             }
-            style={[s.editPill, { borderColor: rim }]}
+            style={[
+              s.editPill,
+              { backgroundColor: glassBg, borderColor: glassRim },
+            ]}
           >
-            <BlurView
-              intensity={isDark ? 30 : 20}
-              tint={isDark ? 'dark' : 'light'}
-              experimentalBlurMethod="dimezisBlurView"
-              style={StyleSheet.absoluteFill}
-            />
-            <View
-              pointerEvents="none"
-              style={[StyleSheet.absoluteFill, s.editRim, { borderColor: rim }]}
-            />
             <Text style={[s.editText, { color: colors.text }]}>Edit</Text>
           </TouchableOpacity>
         </View>
@@ -260,14 +254,14 @@ const s = StyleSheet.create({
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, letterSpacing: -0.1 },
   editPill: {
+    height: 40,
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 999,
+    borderRadius: 100,
     borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  editRim: { borderRadius: 999, borderWidth: StyleSheet.hairlineWidth },
-  editText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, letterSpacing: -0.2 },
+  editText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, letterSpacing: -0.2 },
 
   hero: { alignItems: 'center', marginTop: 10 },
   heroIcon: {
