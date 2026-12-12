@@ -1,4 +1,4 @@
-// Generated from assets/icons/freelance.svg. Run `node scripts/build-icons.mjs` to regenerate.
+// Generated SVG icon. Do not edit by hand.
 import React, { useId, useMemo } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
