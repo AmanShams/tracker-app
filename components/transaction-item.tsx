@@ -1,12 +1,12 @@
-import React, { useState, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { CategoryIcon } from './category-icon';
+import { useRouter } from 'expo-router';
+import React, { useRef, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { typography } from '../constants/typography';
 import { useThemeStore } from '../store/themeStore';
 import { Transaction, TransactionStatus } from '../store/transactionStore';
 import { playTransactionSound } from '../utils/playSound';
+import { CategoryIcon } from './category-icon';
 
 interface TransactionItemProps {
   item: Transaction;
@@ -76,20 +76,16 @@ export const TransactionItem = React.memo(function TransactionItem({ item, last,
                   : colors.surface,
                 borderColor: isPending
                   ? (isIncome ? colors.green : colors.red)
-                  : (isDark ? '#1C1C1E' : '#f8f8f8'),
+                  : (isDark ? '#1C1C1E' : '#f1f1f1'),
               },
             ]}
           >
-            <View style={[s.txIconBox, {
-              backgroundColor: isDark ? '#1C1C1E' : '#F5F5F7',
-              borderColor: isDark ? '#2C2C2E' : '#E8E8ED',
-            }]}>
-              <CategoryIcon
-                name={item.categoryIcon}
-                size={15}
-                color={isFromNotification ? '#F59E0B' : item.categoryColor}
-              />
-            </View>
+
+            <CategoryIcon
+              name={item.categoryIcon}
+              size={25}
+              color={isFromNotification ? '#F59E0B' : item.categoryColor}
+            />
           </View>
 
           <View style={s.txText}>

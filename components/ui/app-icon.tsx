@@ -1,7 +1,7 @@
 import React from 'react';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
-export type AppIconName = 'home' | 'tag' | 'history' | 'user' | 'plus';
+export type AppIconName = 'home' | 'tag' | 'history' | 'chart' | 'user' | 'plus' | 'close' | 'filter' | 'check';
 
 interface AppIconProps {
   name: AppIconName;
@@ -13,7 +13,7 @@ interface AppIconProps {
 
 const VIEW_BOX = 16;
 
-const SOLID_NAMES: AppIconName[] = ['home', 'tag', 'history', 'user'];
+const SOLID_NAMES: AppIconName[] = ['home', 'tag', 'history', 'chart', 'user'];
 
 export function AppIcon({
   name,
@@ -64,6 +64,13 @@ export function AppIcon({
             fillRule="evenodd"
           />
         )}
+
+        {name === 'chart' && (
+          <Path
+            d="M3 8.5 H5.5 V13 H3 Z M6.75 5.5 H9.25 V13 H6.75 Z M10.5 2.5 H13 V13 H10.5 Z"
+            fill={color}
+          />
+        )}
       </Svg>
     );
   }
@@ -108,6 +115,13 @@ export function AppIcon({
         </>
       )}
 
+      {name === 'chart' && (
+        <Path
+          d="M2.5 13.5 H13.5 M4.25 12 V8.5 M8 12 V5.5 M11.75 12 V3"
+          {...stroke}
+        />
+      )}
+
       {name === 'user' && (
         <>
           <Circle cx="8" cy="5" r="2.75" fill="none" {...stroke} />
@@ -123,6 +137,24 @@ export function AppIcon({
           <Line x1="8" y1="2.75" x2="8" y2="13.25" {...stroke} />
           <Line x1="2.75" y1="8" x2="13.25" y2="8" {...stroke} />
         </>
+      )}
+
+      {name === 'close' && (
+        <>
+          <Line x1="4.25" y1="4.25" x2="11.75" y2="11.75" {...stroke} />
+          <Line x1="11.75" y1="4.25" x2="4.25" y2="11.75" {...stroke} />
+        </>
+      )}
+
+      {name === 'filter' && (
+        <Path
+          d="M2.75 3.5 L13.25 3.5 L9.4 8.4 L9.4 12.1 L6.6 13.5 L6.6 8.4 Z"
+          {...stroke}
+        />
+      )}
+
+      {name === 'check' && (
+        <Path d="M3.25 8.5 L6.5 11.75 L12.75 4.5" {...stroke} />
       )}
     </Svg>
   );

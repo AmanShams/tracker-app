@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   ScrollView,
@@ -13,6 +12,7 @@ import {
   View
 } from 'react-native';
 import { AnimatedWobble } from './animated-wobble';
+import { CategoryGlow } from './category-glow';
 import { CategoryIcon } from './category-icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -32,6 +32,7 @@ const TYPE_META: Record<TransactionType, { label: string }> = {
 };
 
 const GAP = 10;
+const CATEGORY_GAP = 8;
 const AMOUNT_VERTICAL_PADDING = 40;
 
 type SuccessData = {
@@ -52,7 +53,7 @@ function formatAmount(raw: string): string {
 export function CreateTransactionForm({ initialType }: { initialType?: TransactionType }) {
   const router = useRouter();
   const { categories } = useCategories();
-  const { addTransaction } = useTransactions();
+  const { transactions, addTransaction } = useTransactions();
   const { activeWallets } = useWallets();
   const { colors, isDark } = useThemeStore();
   const { width, height } = useWindowDimensions();
@@ -61,9 +62,7 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
   const [type, setType] = useState<TransactionType>(initialType || 'expense');
   const [raw, setRaw] = useState('');
   const [pending, setPending] = useState(false);
-  const [stage, setStage] = useState<'entry' | 'category'>('entry');
-  const [txDate, setTxDate] = useState(() => new Date());
-  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [success, setSuccess] = useState<SuccessData | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -91,11 +90,12 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
   }, [cursorOpacity]);
 
   const keySize = Math.min(88, Math.floor((width - 32 - GAP * 3) / 4));
-  const cardWidth = (width - 32 - GAP) / 2;
+  const stripSize = Math.floor((width - 32 - CATEGORY_GAP * 4) / 5);
 
   const keypadHeight = keySize * 4 + GAP * 3;
   const amountRowHeight = 8 + 56 + AMOUNT_VERTICAL_PADDING * 2;
-  const contentHeight = 6 + 48 + amountRowHeight + 20 + 60 + 12 + keypadHeight + 8;
+  const contentHeight =
+    6 + 48 + amountRowHeight + 10 + stripSize + 20 + 60 + 12 + keypadHeight + 8;
   const sheetRatio = Math.min(
     0.94,
     (contentHeight + 18 + Math.max(insets.bottom, 12)) / height
@@ -106,14 +106,35 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
   const numericAmount = parseFloat(raw) || 0;
   const canContinue = numericAmount > 0;
 
-  const filteredCategories = categories.filter(
-    c => c.type === type && c.name !== 'From Notifications'
+  const filteredCategories = useMemo(
+    () => categories.filter(c => c.type === type && c.name !== 'From Notifications'),
+    [categories, type]
   );
+
+  const txCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const tx of transactions) {
+      map[tx.categoryId] = (map[tx.categoryId] || 0) + 1;
+    }
+    return map;
+  }, [transactions]);
+
+  const rankedCategories = useMemo(
+    () =>
+      [...filteredCategories].sort(
+        (a, b) => (txCounts[b.id] || 0) - (txCounts[a.id] || 0)
+      ),
+    [filteredCategories, txCounts]
+  );
+
+  const selectedCategory =
+    rankedCategories.find(c => c.id === selectedCategoryId) || null;
+  const canSubmit = canContinue && selectedCategory !== null;
 
   const changeType = (next: TransactionType) => {
     if (next === type) return;
     setType(next);
-    setStage('entry');
+    setSelectedCategoryId(null);
   };
 
   const appendDigit = (digit: string) => {
@@ -136,17 +157,26 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
     });
   };
 
-  const backspace = () => setRaw(prev => prev.slice(0, -1));
-
-  const goToCategories = () => {
-    if (!canContinue) return;
-    Haptics.selectionAsync().catch(() => { });
-    setStage('category');
+  const appendDoubleZero = () => {
+    setRaw(prev => {
+      if (!prev || prev === '0') return prev;
+      if (prev.includes('.')) {
+        const [intPart, decPart = ''] = prev.split('.');
+        if (decPart.length >= 2) return prev;
+        return `${intPart}.${(decPart + '00').slice(0, 2)}`;
+      }
+      const room = 9 - prev.length;
+      if (room <= 0) return prev;
+      return prev + '0'.repeat(Math.min(2, room));
+    });
   };
 
-  const handleDateChange = (_event: DateTimePickerEvent, picked?: Date) => {
-    setShowDatePicker(false);
-    if (picked) setTxDate(picked);
+  const backspace = () => setRaw(prev => prev.slice(0, -1));
+
+  const handleConfirm = () => {
+    if (!canSubmit || !selectedCategory) return;
+    Haptics.selectionAsync().catch(() => { });
+    handleSelectCategory(selectedCategory);
   };
 
   const handleSelectCategory = (category: Category) => {
@@ -165,7 +195,7 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
       type,
       status: pending ? 'pending' : 'completed',
       currency: 'INR',
-      date: formatDateISO(txDate),
+      date: formatDateISO(new Date()),
       scheduledDate: undefined,
       time: formatTime(),
       notes: '',
@@ -214,8 +244,7 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
   return (
     <>
       <BottomSheet onClose={closeAll} heightRatio={sheetRatio} backgroundColor={surface}>
-        {stage === 'entry' ? (
-          <View style={s.root}>
+        <View style={s.root}>
             <View style={s.typeRow}>
               {(['expense', 'income'] as TransactionType[]).map(t => {
                 const meta = TYPE_META[t];
@@ -261,6 +290,51 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
                 ]}
               />
             </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={s.categoryStrip}
+              style={s.categoryStripScroll}
+            >
+              {rankedCategories.map(category => {
+                const active = category.id === selectedCategoryId;
+                return (
+                  <TouchableOpacity
+                    key={category.id}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={category.name}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => { });
+                      setSelectedCategoryId(category.id);
+                    }}
+                    style={[
+                      s.categoryBubble,
+                      {
+                        width: stripSize,
+                        height: stripSize,
+                        backgroundColor: isDark ? '#232326' : '#F7F7FA',
+                        borderColor: active
+                          ? PRIMARY
+                          : isDark
+                            ? 'rgba(255,255,255,0.05)'
+                            : 'rgba(17,17,17,0.04)',
+                        borderWidth: active ? 2 : StyleSheet.hairlineWidth,
+                      },
+                    ]}
+                  >
+                    <CategoryGlow color={category.color} />
+                    <CategoryIcon
+                      name={category.icon}
+                      size={Math.round(stripSize * 0.52)}
+                      color={category.color}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
 
             <TouchableOpacity
               activeOpacity={0.85}
@@ -313,18 +387,19 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
                   </View>
                 ))}
                 <View style={s.keyRow}>
-                  <View
+                  <TouchableOpacity
+                    activeOpacity={0.65}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => { });
+                      appendDoubleZero();
+                    }}
                     style={[
                       s.key,
-                      {
-                        width: keySize,
-                        height: keySize,
-                        backgroundColor: isDark ? '#4A3B14' : '#FDF3D0',
-                      },
+                      { width: keySize, height: keySize, backgroundColor: softKey },
                     ]}
                   >
-                    <Text style={[s.currencyKey, { color: keyText }]}>$</Text>
-                  </View>
+                    <Text style={[s.keyText, { color: keyText }]}>00</Text>
+                  </TouchableOpacity>
                   {renderDigitKey('0')}
                   <TouchableOpacity
                     activeOpacity={0.65}
@@ -337,7 +412,7 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
                       { width: keySize, height: keySize, backgroundColor: softKey },
                     ]}
                   >
-                    <Text style={[s.keyText, { color: keyText }]}>,</Text>
+                    <Text style={[s.keyText, { color: keyText }]}>.</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -370,45 +445,18 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
                 </TouchableOpacity>
                 </AnimatedWobble>
 
-                <AnimatedWobble
-                  wobbleDeg={20}
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => { });
-                    setShowDatePicker(true);
-                  }}
-                >
-                <TouchableOpacity
-                  activeOpacity={0.65}
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => { });
-                    setShowDatePicker(true);
-                  }}
-                  style={[
-                    s.key,
-                    {
-                      width: keySize,
-                      height: keySize,
-                      marginBottom: GAP,
-                      backgroundColor: isDark ? '#1E3A8A' : '#DCE9FE',
-                    },
-                  ]}
-                >
-                  <Ionicons name="calendar-outline" size={26} color={keyText} />
-                </TouchableOpacity>
-                </AnimatedWobble>
-
                 <TouchableOpacity
                   activeOpacity={0.8}
-                  disabled={!canContinue}
-                  onPress={goToCategories}
+                  disabled={!canSubmit}
+                  onPress={handleConfirm}
                   style={[
                     s.key,
                     {
                       width: keySize,
-                      height: keySize * 2 + GAP,
-                      backgroundColor: canContinue
+                      height: keySize * 3 + GAP * 2,
+                      backgroundColor: canSubmit
                         ? isDark
-                          ? '#FFFFFF'
+                          ? PRIMARY
                           : '#000000'
                         : isDark
                           ? '#3A3A3C'
@@ -419,65 +467,12 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
                   <Ionicons
                     name="checkmark"
                     size={34}
-                    color={canContinue ? (isDark ? '#000000' : '#FFFFFF') : '#FFFFFF'}
+                    color={canSubmit ? (isDark ? '#111111' : '#FFFFFF') : '#FFFFFF'}
                   />
                 </TouchableOpacity>
               </View>
             </View>
-          </View>
-        ) : (
-          <View style={s.categoryRoot}>
-            <View style={s.categoryHeader}>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => setStage('entry')}
-                style={[s.backBtn, { backgroundColor: softKey }]}
-              >
-                <Ionicons name="chevron-back" size={22} color={colors.text} />
-              </TouchableOpacity>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.categoryTitle, { color: colors.text }]}>
-                  Select category
-                </Text>
-                <Text style={[s.categorySub, { color: colors.textSecondary }]}>
-                  {formatAmount(raw)} · {TYPE_META[type].label}
-                </Text>
-              </View>
-            </View>
-
-            <ScrollView
-              contentContainerStyle={s.categoryGrid}
-              showsVerticalScrollIndicator={false}
-            >
-              {filteredCategories.map(category => (
-                <TouchableOpacity
-                  key={category.id}
-                  activeOpacity={0.75}
-                  onPress={() => handleSelectCategory(category)}
-                  style={[
-                    s.categoryCard,
-                    { width: cardWidth, backgroundColor: softKey },
-                  ]}
-                >
-                  <View
-                    style={[
-                      s.categoryIcon,
-                      { backgroundColor: `${category.color}1F` },
-                    ]}
-                  >
-                    <CategoryIcon name={category.icon} size={20} color={category.color} />
-                  </View>
-                  <Text
-                    style={[s.categoryName, { color: colors.text }]}
-                    numberOfLines={1}
-                  >
-                    {category.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
-        )}
+        </View>
       </BottomSheet>
 
       {success && (
@@ -521,15 +516,6 @@ export function CreateTransactionForm({ initialType }: { initialType?: Transacti
             </AnimatedWobble>
           </View>
         </BottomSheet>
-      )}
-
-      {showDatePicker && (
-        <DateTimePicker
-          value={txDate}
-          mode="date"
-          display="default"
-          onChange={handleDateChange}
-        />
       )}
     </>
   );
@@ -607,46 +593,20 @@ const s = StyleSheet.create({
   keyRow: { flexDirection: 'row', gap: GAP },
   key: { borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   keyText: { fontFamily: 'Inter_500Medium', fontSize: 30 },
-  currencyKey: { fontFamily: 'Inter_600SemiBold', fontSize: 24 },
 
-  categoryRoot: { flex: 1, paddingHorizontal: 16, paddingTop: 6 },
-  categoryHeader: {
+  categoryStripScroll: { marginTop: 10, marginHorizontal: -16 },
+  categoryStrip: {
     flexDirection: 'row',
+    gap: CATEGORY_GAP,
+    paddingHorizontal: 16,
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 14,
   },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  categoryTitle: { fontFamily: 'Inter_700Bold', fontSize: 19, letterSpacing: -0.4 },
-  categorySub: { fontFamily: 'Inter_400Regular', fontSize: 13, marginTop: 2 },
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: GAP,
-    paddingBottom: 20,
-  },
-  categoryCard: {
-    height: 56,
+  categoryBubble: {
     borderRadius: 16,
-    paddingHorizontal: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  categoryIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  categoryName: { fontFamily: 'Inter_600SemiBold', fontSize: 14, flex: 1 },
 
   successRoot: {
     flex: 1,

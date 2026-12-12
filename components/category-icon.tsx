@@ -11,10 +11,25 @@ import NetflixBrand from '@thesvg/react-native/icons/netflix';
 import NotionBrand from '@thesvg/react-native/icons/notion';
 import OpenaiBrand from '@thesvg/react-native/icons/openai';
 import SpotifyBrand from '@thesvg/react-native/icons/spotify';
-import VercelBrand from '@thesvg/react-native/icons/vercel';
 import YoutubeBrand from '@thesvg/react-native/icons/youtube';
 import type { ComponentType } from 'react';
 import type { UiIcon, UiIconProps } from '@thesvg/ui-react-native';
+import { CharityIcon } from './icons/charity-icon';
+import { EntertainmentIcon } from './icons/entertainment-icon';
+import { FamilyIcon } from './icons/family-icon';
+import { FoodIcon } from './icons/food-icon';
+import { FreelanceIcon } from './icons/freelance-icon';
+import { GadgetsIcon } from './icons/gadgets-icon';
+import { GroceryIcon } from './icons/grocery-icon';
+import { HealthIcon } from './icons/health-icon';
+import { HamburgerIcon } from './icons/hamburger-icon';
+import { HouseIcon } from './icons/house-icon';
+import { RentIcon } from './icons/rent-icon';
+import { ShoppingIcon } from './icons/shopping-icon';
+import { SparklesIcon } from './icons/sparkles-icon';
+import { TransportIcon } from './icons/transport-icon';
+import { MonitorGlassIcon } from './monitor-glass-icon';
+import { SalaryIcon } from './salary-icon';
 import {
   ActivityGlassIcon,
   ArrowLeftRightGlassIcon,
@@ -24,6 +39,7 @@ import {
   CarGlassIcon,
   CircleQuestionMarkGlassIcon,
   ClapperboardGlassIcon,
+  CloudGlassIcon,
   CoffeeGlassIcon,
   CoinsGlassIcon,
   ComputerGlassIcon,
@@ -66,13 +82,18 @@ import {
 const ICON_MAP: Record<string, UiIcon> = {
   // Income
   'cash-outline': WalletBalanceGlassIcon,
+  'salary-color': SalaryIcon as unknown as UiIcon,
   'wallet-outline': WalletBalanceGlassIcon,
   'wallet-balance': WalletBalanceGlassIcon,
   'laptop-outline': ComputerGlassIcon,
   'desktop-outline': ComputerGlassIcon,
+  'monitor-glass': MonitorGlassIcon as unknown as UiIcon,
+  'freelance-color': FreelanceIcon as unknown as UiIcon,
+  'cloud-outline': CloudGlassIcon,
   'briefcase-outline': BriefcaseGlassIcon,
 
   // Transport
+  'transport-color': TransportIcon as unknown as UiIcon,
   'bus-outline': BusGlassIcon,
   'car-outline': CarGlassIcon,
   'train-outline': BusGlassIcon,
@@ -80,6 +101,9 @@ const ICON_MAP: Record<string, UiIcon> = {
 
   // Home / Rent
   'home-outline': HouseGlassIcon,
+  'rent-color': RentIcon as unknown as UiIcon,
+  'house-color': HouseIcon as unknown as UiIcon,
+  'sparkles-color': SparklesIcon as unknown as UiIcon,
   'construct-outline': WrenchGlassIcon,
   'hammer-outline': HammerGlassIcon,
 
@@ -87,20 +111,27 @@ const ICON_MAP: Record<string, UiIcon> = {
   'water-outline': DropletsGlassIcon,
 
   // Charity
+  'charity-color': CharityIcon as unknown as UiIcon,
   'heart-outline': HeartGlassIcon,
 
   // Food & Dining
+  'food-color': FoodIcon as unknown as UiIcon,
   'fast-food-outline': CookieGlassIcon,
   'pizza-outline': CookieGlassIcon,
   'cafe-outline': CoffeeGlassIcon,
 
+  // Grocery
+  'grocery-color': GroceryIcon as unknown as UiIcon,
+
   // Shopping
+  'shopping-color': ShoppingIcon as unknown as UiIcon,
   'cart-outline': ShoppingCartGlassIcon,
   'shirt-outline': TagGlassIcon,
   'pricetag-outline': TagGlassIcon,
   'pricetag': TagGlassIcon,
 
   // Health / Fitness
+  'health-color': HealthIcon as unknown as UiIcon,
   'medical-outline': StethoscopeGlassIcon,
   'fitness-outline': HeartbeatGlassIcon,
   'barbell-outline': ActivityGlassIcon,
@@ -111,6 +142,7 @@ const ICON_MAP: Record<string, UiIcon> = {
   'book-outline': UniversityGlassIcon,
 
   // Entertainment
+  'entertainment-color': EntertainmentIcon as unknown as UiIcon,
   'game-controller-outline': JoystickGlassIcon,
   'film-outline': FilmGlassIcon,
   'color-palette-outline': PaletteGlassIcon,
@@ -122,6 +154,7 @@ const ICON_MAP: Record<string, UiIcon> = {
   'list-outline': InvoiceGlassIcon,
 
   // Family & Gifts
+  'family-color': FamilyIcon as unknown as UiIcon,
   'people-outline': UsersGlassIcon,
   'gift-outline': GiftGlassIcon,
 
@@ -134,6 +167,7 @@ const ICON_MAP: Record<string, UiIcon> = {
   'diamond-outline': DiamondGlassIcon,
 
   // Electronics & Gadgets
+  'gadgets-color': GadgetsIcon as unknown as UiIcon,
   'headset-outline': HeadsetGlassIcon,
   'wifi-outline': WifiHighGlassIcon,
   'flash-outline': ZapGlassIcon,
@@ -144,6 +178,7 @@ const ICON_MAP: Record<string, UiIcon> = {
   'shapes-outline': ShapesGlassIcon,
   'coins-outline': CoinsGlassIcon,
   'ferris-wheel-outline': FerrisWheelGlassIcon,
+  'hamburger-color': HamburgerIcon as unknown as UiIcon,
 };
 
 const FALLBACK_ICON = ShapesGlassIcon;
@@ -164,7 +199,6 @@ const BRAND_MAP: Record<string, ReturnType<typeof brandEntry>> = {
   'brand:deepseek': brandEntry(DeepseekBrand, 'default'),
   'brand:openai': brandEntry(OpenaiBrand, 'mono'),
   'brand:github': brandEntry(GithubBrand, 'mono'),
-  'brand:vercel': brandEntry(VercelBrand, 'mono'),
   'brand:figma': brandEntry(FigmaBrand, 'default'),
   'brand:spotify': brandEntry(SpotifyBrand, 'default'),
   'brand:youtube': brandEntry(YoutubeBrand, 'mono'),
@@ -173,6 +207,17 @@ const BRAND_MAP: Record<string, ReturnType<typeof brandEntry>> = {
   'brand:notion': brandEntry(NotionBrand, 'mono'),
   'brand:adobe': brandEntry(AdobeBrand, 'default'),
 };
+
+const seenIcons = new Set<unknown>();
+const uniqueIconKeys: string[] = [];
+for (const [key, Icon] of Object.entries(ICON_MAP)) {
+  if (!seenIcons.has(Icon)) {
+    seenIcons.add(Icon);
+    uniqueIconKeys.push(key);
+  }
+}
+
+export const PICKER_ICON_KEYS: readonly string[] = [...uniqueIconKeys, ...Object.keys(BRAND_MAP)];
 
 export interface CategoryIconProps extends Omit<UiIconProps, 'name'> {
   name?: string | null;

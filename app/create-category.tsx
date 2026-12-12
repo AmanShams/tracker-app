@@ -3,18 +3,19 @@ import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View
 } from 'react-native';
-import { CategoryIcon } from '../components/category-icon';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { CategoryIcon, PICKER_ICON_KEYS } from '../components/category-icon';
 import { FormHeader } from '../components/form-header';
-import { typography } from '../constants/typography';
+import { TypeFilter } from '../components/type-filter';
 import { CategoryType, useCategories } from '../store/categoryStore';
 import { useThemeStore } from '../store/themeStore';
 
@@ -22,25 +23,20 @@ const PRESET_COLORS = [
   '#10B981', '#4c8ef8', '#faa615', '#6366F1', '#976aff', '#15d8fa', '#7be0ad', '#ffd60a', '#c665fe'
 ];
 
-const PRESET_ICONS = [
-  'cash-outline', 'laptop-outline', 'fast-food-outline', 'bus-outline',
-  'home-outline', 'cart-outline', 'heart-outline', 'gift-outline',
-  'school-outline', 'medical-outline', 'fitness-outline', 'game-controller-outline',
-  'car-outline', 'wifi-outline', 'barbell-outline', 'receipt-outline',
-  'pizza-outline', 'shirt-outline', 'film-outline', 'airplane-outline',
-  'color-palette-outline', 'hammer-outline', 'construct-outline', 'cafe-outline',
-  'briefcase-outline', 'card-outline', 'diamond-outline', 'flash-outline'
-];
+const ICON_GAP = 6;
 
 export default function CreateCategoryScreen() {
   const router = useRouter();
   const { editId } = useLocalSearchParams<{ editId?: string }>();
   const { addCategory, updateCategory, categories } = useCategories();
   const { isDark, colors } = useThemeStore();
+  const { width } = useWindowDimensions();
+
+  const iconCell = Math.floor((width - 48 - ICON_GAP * 4) / 5);
 
   const [name, setName] = useState('');
   const [type, setType] = useState<CategoryType>('expense');
-  const [selectedIcon, setSelectedIcon] = useState(PRESET_ICONS[0]);
+  const [selectedIcon, setSelectedIcon] = useState(PICKER_ICON_KEYS[0]);
   const [selectedColor, setSelectedColor] = useState(PRESET_COLORS[0]);
 
   React.useEffect(() => {
@@ -86,11 +82,11 @@ export default function CreateCategoryScreen() {
   const btnLabel = editId ? 'Update Category' : 'Create Category';
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+    <SafeAreaView edges={['top']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
-      <FormHeader title={title} />
+      <FormHeader title={title} glassClose style={{ marginTop: 10, paddingHorizontal: 16, paddingBottom: 15 }} />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -98,41 +94,14 @@ export default function CreateCategoryScreen() {
       >
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           <View style={styles.form}>
-            {/* Type Selector (styled exactly like filter UI pills) */}
-            <View style={styles.filterPillsContainer}>
-              {['expense', 'income'].map((t) => {
-                const isActive = type === t;
-                const label = t.charAt(0).toUpperCase() + t.slice(1);
-                return (
-                  <TouchableOpacity
-                    key={t}
-                    onPress={() => setType(t as any)}
-                    activeOpacity={0.7}
-                    style={[
-                      styles.filterPill,
-                      { backgroundColor: colors.bg, borderColor: colors.border },
-                      isActive && { backgroundColor: colors.accent + '20', borderColor: colors.accent }
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        isActive ? typography.filterActive : typography.filterInactive,
-                        { color: isActive ? colors.accent : colors.textSecondary }
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            {/* Type Selector */}
+            <TypeFilter value={type} onChange={setType} style={styles.filterPillsContainer} />
 
             {/* Name Input */}
             <View style={[styles.field, { borderBottomColor: isDark ? '#3A3A3C' : '#D1D1D6' }]}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>Category Name</Text>
               <TextInput
                 style={[styles.input, { color: colors.text }]}
-                placeholder="e.g. Health"
+                placeholder="Category name here"
                 placeholderTextColor={colors.textSecondary}
                 value={name}
                 onChangeText={setName}
@@ -143,16 +112,17 @@ export default function CreateCategoryScreen() {
             <View style={[styles.field, { borderBottomColor: isDark ? '#3A3A3C' : '#D1D1D6' }]}>
               <Text style={[styles.label, { color: colors.textSecondary }]}>Icon</Text>
               <View style={styles.grid}>
-                {PRESET_ICONS.map((icon) => (
+                {PICKER_ICON_KEYS.map((icon) => (
                   <TouchableOpacity
                     key={icon}
                     onPress={() => setSelectedIcon(icon)}
                     style={[
                       styles.iconBtn,
+                      { width: iconCell },
                       selectedIcon === icon && { backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7' }
                     ]}
                   >
-                    <CategoryIcon name={icon} size={22} color={selectedIcon === icon ? colors.text : colors.textSecondary} />
+                    <CategoryIcon name={icon} size={30} color={selectedIcon === icon ? colors.text : colors.textSecondary} />
                   </TouchableOpacity>
                 ))}
               </View>
@@ -203,16 +173,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   filterPillsContainer: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
+    marginHorizontal: -10,
+    marginTop: 12,
     marginBottom: 12,
-  },
-  filterPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
   },
   field: {
     width: '100%',
@@ -233,13 +196,12 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 4,
+    gap: ICON_GAP,
     paddingVertical: 4,
   },
   iconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    height: 46,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
   },

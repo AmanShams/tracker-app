@@ -10,12 +10,12 @@ import { useThemeStore } from '../../store/themeStore';
 const TABS: { name: string; icon: AppIconName; label: string }[] = [
   { name: 'index', icon: 'home', label: 'Home' },
   { name: 'categories', icon: 'tag', label: 'Categories' },
+  { name: 'activities', icon: 'chart', label: 'Stats' },
   { name: 'profile', icon: 'user', label: 'Profile' },
 ];
 
 // ─── Custom Floating Glass Tab Bar ──────────────────────────────────────────
 function CustomTabBar({ state, navigation }: any) {
-  const colors = useThemeStore(s => s.colors);
   const isDark = useThemeStore(s => s.isDark);
   const router = useRouter();
   const foreground = isDark ? '#FFFFFF' : '#111111';
@@ -64,20 +64,22 @@ function CustomTabBar({ state, navigation }: any) {
                 Haptics.selectionAsync().catch(() => { });
                 handleTabPress(tab.name);
               }}
-              containerStyle={[
-                styles.tabSlot,
-                isFocused && styles.tabSlotActive,
-              ]}
+              containerStyle={styles.tabSlot}
               style={[
                 styles.tabItem,
-                isFocused && { backgroundColor: `${colors.bg}26` },
+                isFocused && {
+                  backgroundColor: isDark
+                    ? 'rgba(255,255,255,0.12)'
+                    : 'rgba(17,17,17,0.08)',
+                },
               ]}
             >
               <AppIcon
                 name={tab.icon}
-                size={25}
+                size={23}
                 filled={isFocused}
                 color={foreground}
+                strokeWidth={isFocused ? 1.5 : 0.8}
               />
             </AnimatedScale>
           );
@@ -116,8 +118,8 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="categories" />
+      <Tabs.Screen name="activities" />
       <Tabs.Screen name="profile" />
-      <Tabs.Screen name="activities" options={{ href: null }} />
     </Tabs>
   );
 }
@@ -138,10 +140,10 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 28 : 14,
   },
   pill: {
-    width: 200, // ← fixed width keeps it compact & centered
+    width: 240,
     flexDirection: 'row',
     alignItems: 'center',
-    height: 68,
+    height: 60,
     borderRadius: 34,
     paddingHorizontal: 2,
     paddingVertical: 2,
@@ -161,19 +163,21 @@ const styles = StyleSheet.create({
   },
   tabSlot: {
     flex: 1,
-  },
-  tabSlotActive: {
-    flex: 1.4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabItem: {
-    height: 67,
-    borderRadius: 50,
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+    alignSelf: 'center',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
   fab: {
-    width: 66,
-    height: 66,
+    width: 58,
+    height: 58,
     borderRadius: 33,
     alignItems: 'center',
     justifyContent: 'center',

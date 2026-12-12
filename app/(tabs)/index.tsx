@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -6,6 +7,7 @@ import {
   Image,
   LayoutAnimation,
   LayoutChangeEvent,
+  Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
@@ -15,21 +17,21 @@ import {
   StatusBar,
   StyleSheet,
   Text,
-  TouchableOpacity,
   UIManager,
-  View,
+  View
 } from 'react-native';
 
 import { typography } from '@/constants/typography';
 import { AnimatedWobble } from '../../components/animated-wobble';
 import { CategoryIcon } from '../../components/category-icon';
-import { BottomSheet } from '../../components/ui/bottom-sheet';
 import { MainHeader } from '../../components/main-header';
 import { TransactionList } from '../../components/transaction-list';
+import { AppIcon } from '../../components/ui/app-icon';
+import { GlassIconButton } from '../../components/ui/glass-icon-button';
 import { useThemeStore } from '../../store/themeStore';
 import { useTransactions } from '../../store/transactionStore';
 
-const SCREEN_H = Dimensions.get('window').height;
+const SCREEN_W = Dimensions.get('window').width;
 
 const FILTERS = ['All', 'Expense', 'Income'];
 const PAGE_SIZE = 30;
@@ -295,10 +297,15 @@ function BalanceCard() {
 export default function HomeScreen() {
   const { transactions, isFullLoaded } = useTransactions();
   const { isDark, colors } = useThemeStore();
+  const glassBg = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(17,17,17,0.07)';
+  const glassActiveBg = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(17,17,17,0.14)';
+  const glassRim = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,17,17,0.08)';
   const [pinnedHeaderH, setPinnedHeaderH] = useState(180);
   const [activeFilter, setActiveFilter] = useState('All');
   const [hiddenCategories, setHiddenCategories] = useState<Set<string>>(new Set());
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
+  const [dropdownAnchor, setDropdownAnchor] = useState<{ top: number; right: number } | null>(null);
+  const filterBtnRef = useRef<View>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const visibleCountRef = useRef(visibleCount);
   const lastLoadAtRef = useRef(0);
@@ -329,6 +336,16 @@ export default function HomeScreen() {
     return map;
   }, [transactions]);
 
+  const categoryIcons = useMemo(() => {
+    const map: Record<string, string> = {};
+    transactions.forEach(tx => {
+      if (tx.categoryName && tx.categoryIcon && !map[tx.categoryName]) {
+        map[tx.categoryName] = tx.categoryIcon;
+      }
+    });
+    return map;
+  }, [transactions]);
+
   const toggleCategoryFilter = useCallback((name: string) => {
     setHiddenCategories(prev => {
       const next = new Set(prev);
@@ -336,6 +353,26 @@ export default function HomeScreen() {
       else next.add(name);
       return next;
     });
+  }, []);
+
+  const openCategoryDropdown = useCallback(() => {
+    const node = filterBtnRef.current;
+    if (!node) {
+      setCategoryDropdownOpen(true);
+      return;
+    }
+    node.measureInWindow((x, y, width, height) => {
+      setDropdownAnchor({
+        top: y + height + 8,
+        right: Math.max(12, SCREEN_W - (x + width)),
+      });
+      setCategoryDropdownOpen(true);
+    });
+  }, []);
+
+  const closeCategoryDropdown = useCallback(() => {
+    setCategoryDropdownOpen(false);
+    setDropdownAnchor(null);
   }, []);
 
   const filteredTransactions = useMemo(() => {
@@ -412,17 +449,16 @@ export default function HomeScreen() {
                   onPress={() => setActiveFilter(f)}
                   containerStyle={[
                     s.filterPill,
-                    { backgroundColor: colors.bg, borderColor: colors.border, borderWidth: 1 },
-                    isActive && {
-                      backgroundColor: colors.accent + '12',
-                      borderColor: colors.accent,
+                    {
+                      backgroundColor: isActive ? glassActiveBg : glassBg,
+                      borderColor: glassRim,
                     },
                   ]}
                 >
                   <Text
                     style={[
                       isActive ? typography.filterActive : typography.filterInactive,
-                      { color: isActive ? colors.accent : colors.textSecondary, fontSize: 14 },
+                      { color: isActive ? colors.text : colors.textSecondary, fontSize: 14 },
                     ]}
                   >
                     {f}
@@ -432,40 +468,16 @@ export default function HomeScreen() {
             })}
 
             {allCategoryNames.length > 0 && (
-              <AnimatedWobble
-                onPress={() => setCategoryDropdownOpen(true)}
-                containerStyle={[
-                  s.filterPill,
-                  s.categoryPill,
-                  {
-                    backgroundColor: hiddenCategories.size > 0 ? colors.accent + '12' : colors.bg,
-                    borderColor: hiddenCategories.size > 0 ? colors.accent : colors.border,
-                    borderWidth: 1,
-                  },
-                ]}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <Ionicons
-                    name="funnel-outline"
-                    size={14}
-                    color={hiddenCategories.size > 0 ? colors.accent : colors.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      typography.caption,
-                      {
-                        color: hiddenCategories.size > 0 ? colors.accent : colors.textSecondary,
-                        fontSize: 13,
-                        fontFamily: hiddenCategories.size > 0 ? 'Inter_600SemiBold' : 'Inter_500Medium',
-                      },
-                    ]}
-                  >
-                    {hiddenCategories.size > 0
-                      ? `${allCategoryNames.length - hiddenCategories.size}/${allCategoryNames.length}`
-                      : 'Category'}
-                  </Text>
-                </View>
-              </AnimatedWobble>
+              <View ref={filterBtnRef} collapsable={false} style={s.categoryPill}>
+                <GlassIconButton
+                  name="filter"
+                  active={hiddenCategories.size > 0}
+                  size={40}
+                  iconSize={18}
+                  accessibilityLabel="Filter categories"
+                  onPress={openCategoryDropdown}
+                />
+              </View>
             )}
           </View>
         </View>
@@ -492,69 +504,83 @@ export default function HomeScreen() {
       </ScrollView>
 
       {categoryDropdownOpen && allCategoryNames.length > 0 && (
-        <BottomSheet overlay heightRatio={0.55} onClose={() => setCategoryDropdownOpen(false)}>
-          <View style={s.sheetContent}>
-            <View style={s.sheetHeader}>
-              <Text style={[typography.headingMedium, { color: colors.text }]}>Filter categories</Text>
+        <Modal
+          transparent
+          visible
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={closeCategoryDropdown}
+        >
+          <Pressable style={s.dropdownBackdrop} onPress={closeCategoryDropdown}>
+            <Pressable
+              onPress={event => event.stopPropagation()}
+              style={[
+                s.dropdownPanel,
+                {
+                  top: dropdownAnchor?.top ?? 140,
+                  right: dropdownAnchor?.right ?? 16,
+                  borderColor: glassRim,
+                },
+              ]}
+            >
+              <BlurView
+                pointerEvents="none"
+                intensity={isDark ? 30 : 20}
+                tint={isDark ? 'dark' : 'light'}
+                blurReductionFactor={2}
+                experimentalBlurMethod="dimezisBlurView"
+                style={[StyleSheet.absoluteFill, s.dropdownGlass]}
+              />
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, s.dropdownRim, { borderColor: glassRim }]} />
+
               {hiddenCategories.size > 0 && (
-                <Pressable onPress={() => setHiddenCategories(new Set())} hitSlop={8}>
-                  <Text style={[typography.caption, { color: colors.accent, fontSize: 13, fontFamily: 'Inter_600SemiBold' }]}>
+                <Pressable onPress={() => setHiddenCategories(new Set())} hitSlop={8} style={s.dropdownShowAll}>
+                  <Text style={{ color: colors.accent, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                     Show all
                   </Text>
                 </Pressable>
               )}
-            </View>
-            <Text style={[typography.caption, { color: colors.textTertiary, fontSize: 12, marginBottom: 6 }]}>
-              Tap a category to hide or show it
-            </Text>
 
-            <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
-              {allCategoryNames.map(name => {
-                const hidden = hiddenCategories.has(name);
-                return (
-                  <Pressable
-                    key={name}
-                    onPress={() => toggleCategoryFilter(name)}
-                    style={[s.sheetRow, { borderBottomColor: colors.separator }]}
-                  >
-                    <View style={[s.sheetDot, { backgroundColor: categoryColors[name] || colors.text }]} />
-                    <Text
-                      style={[
-                        typography.body,
-                        {
-                          flex: 1,
-                          color: hidden ? colors.textTertiary : colors.text,
-                          textDecorationLine: hidden ? 'line-through' : 'none',
-                        },
-                      ]}
-                      numberOfLines={1}
+              <ScrollView style={[s.dropdownList, { zIndex: 1 }]} showsVerticalScrollIndicator={false}>
+                {allCategoryNames.map(name => {
+                  const hidden = hiddenCategories.has(name);
+                  return (
+                    <Pressable
+                      key={name}
+                      onPress={() => toggleCategoryFilter(name)}
+                      style={s.dropdownRow}
                     >
-                      {name}
-                    </Text>
-                    <View
-                      style={[
-                        s.sheetCheck,
-                        {
-                          borderColor: hidden ? colors.border : colors.accent,
-                          backgroundColor: hidden ? 'transparent' : colors.accent,
-                        },
-                      ]}
-                    >
-                      {!hidden && <Ionicons name="checkmark" size={13} color="#FFFFFF" />}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            <Pressable
-              onPress={() => setCategoryDropdownOpen(false)}
-              style={[s.sheetDone, { backgroundColor: colors.accent }]}
-            >
-              <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 15, color: '#FFFFFF' }}>Done</Text>
+                      <CategoryIcon
+                        name={categoryIcons[name] || 'tag-outline'}
+                        size={23}
+                        color={categoryColors[name] || colors.text}
+                      />
+                      <Text
+                        style={[
+                          {
+                            flex: 1,
+                            fontFamily: 'Inter_400Regular',
+                            fontSize: 14,
+                            letterSpacing: -0.1,
+                            lineHeight: 18,
+                            color: hidden ? colors.textTertiary : colors.text,
+                            textDecorationLine: hidden ? 'line-through' : 'none',
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {name}
+                      </Text>
+                      {!hidden && (
+                        <AppIcon name="check" size={24} color={colors.text} strokeWidth={1} />
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
             </Pressable>
-          </View>
-        </BottomSheet>
+          </Pressable>
+        </Modal>
       )}
     </View>
   );
@@ -622,32 +648,37 @@ const s = StyleSheet.create({
   txSectionHeaderSticky: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 14, paddingTop: 20 },
   txHeaderMain: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   txListBody: { paddingHorizontal: 14, paddingBottom: 40, zIndex: 5 },
-  filterPill: { paddingHorizontal: 18, paddingVertical: 9, borderRadius: 100 },
+  filterPill: {
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 100,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   categoryPill: { marginLeft: 'auto' },
-  sheetContent: { flex: 1, paddingHorizontal: 20, paddingTop: 4 },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 },
-  sheetRow: {
+  dropdownBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.12)' },
+  dropdownPanel: {
+    position: 'absolute',
+    width: 218,
+    borderRadius: 26,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  dropdownGlass: { borderRadius: 26, overflow: 'hidden' },
+  dropdownRim: { borderRadius: 26, borderWidth: StyleSheet.hairlineWidth },
+  dropdownShowAll: { alignItems: 'flex-end', paddingHorizontal: 14, paddingBottom: 4 },
+  dropdownList: { maxHeight: 300 },
+  dropdownRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 13,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  sheetDot: { width: 10, height: 10, borderRadius: 5 },
-  sheetCheck: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetDone: {
-    height: 48,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-    marginBottom: 6,
+    gap: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
 });

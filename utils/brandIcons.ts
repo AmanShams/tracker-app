@@ -5,7 +5,6 @@ export const BRAND_ICON_BY_NAME: Record<string, string> = {
   deepseek: 'brand:deepseek',
   chatgpt: 'brand:openai',
   github: 'brand:github',
-  vercel: 'brand:vercel',
   figma: 'brand:figma',
   spotify: 'brand:spotify',
   youtube: 'brand:youtube',

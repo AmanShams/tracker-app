@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { Stack, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   LayoutChangeEvent,
   Platform,
@@ -10,62 +11,55 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
 import { typography } from '@/constants/typography';
-import { useIsFocused } from '@react-navigation/native';
+import { CategoryCard } from '../../components/category-card';
 import { CategoryIcon } from '../../components/category-icon';
 import { ConfirmModal } from '../../components/confirm-modal';
 import { MainHeader } from '../../components/main-header';
-import { CategoryType, useCategories } from '../../store/categoryStore';
+import { TypeFilter } from '../../components/type-filter';
+import { BottomSheet } from '../../components/ui/bottom-sheet';
+import { GlassIconButton } from '../../components/ui/glass-icon-button';
+import { Category, CategoryType, useCategories } from '../../store/categoryStore';
 import { useThemeStore } from '../../store/themeStore';
+import { useTransactions } from '../../store/transactionStore';
 
-const AnimatedListItem = ({ children, index, isFocused }: { children: React.ReactNode, index: number, isFocused: boolean }) => {
-  return (
-    <View>
-      {children}
-    </View>
-  );
-};
-
-// ─── Shared Components ─────────────────────────────────────────────────────────
-function CategoriesTabs({ active, onSelect }: { active: CategoryType; onSelect: (f: CategoryType) => void }) {
-  const tabs: CategoryType[] = ['expense', 'income'];
-  const { colors } = useThemeStore();
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>
-      {tabs.map((f) => {
-        const isActive = f === active;
-        const label = f.charAt(0).toUpperCase() + f.slice(1);
-        return (
-          <TouchableOpacity
-            key={f}
-            onPress={() => onSelect(f)}
-            activeOpacity={0.7}
-            style={[s.filterPill, { backgroundColor: colors.bg }, isActive && { backgroundColor: colors.accent + '20', borderColor: colors.accent, borderWidth: 1 }]}
-          >
-            <Text style={[isActive ? typography.filterActive : typography.filterInactive, { color: isActive ? colors.accent : colors.textSecondary }]}>{label}</Text>
-          </TouchableOpacity>
-        );
-      })}
-    </ScrollView>
-  );
-}
+const CARD_GAP = 8;
 
 export default function CategoriesScreen() {
   const router = useRouter();
   const { categories, deleteCategory } = useCategories();
+  const { transactions } = useTransactions();
   const { isDark, colors } = useThemeStore();
+  const { width } = useWindowDimensions();
   const [activeTab, setActiveTab] = useState<CategoryType>('expense');
-  const isFocused = useIsFocused(); // Added isFocused track
   const [pinnedHeaderH, setPinnedHeaderH] = useState(130);
+  const [menuCategory, setMenuCategory] = useState<Category | null>(null);
+
+  const cardWidth = (width - 28 - CARD_GAP * 2) / 3;
+
+  const txCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const tx of transactions) {
+      map[tx.categoryId] = (map[tx.categoryId] || 0) + 1;
+    }
+    return map;
+  }, [transactions]);
 
   // New state for custom modal
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteName, setDeleteName] = useState("");
 
-  const filteredCategories = categories.filter(cat => cat.type === activeTab);
+  const filteredCategories = useMemo(
+    () =>
+      categories
+        .filter(cat => cat.type === activeTab)
+        .sort((a, b) => Number(!a.icon.startsWith('brand:')) - Number(!b.icon.startsWith('brand:'))),
+    [categories, activeTab]
+  );
 
   const onPinnedLayout = useCallback((event: LayoutChangeEvent) => {
     const { height } = event.nativeEvent.layout;
@@ -89,13 +83,11 @@ export default function CategoriesScreen() {
             <MainHeader />
             <View style={s.titleRow}>
               <Text style={[typography.headingLarge, { fontSize: 28, lineHeight: 34, color: colors.text }]}>Categories</Text>
-              <TouchableOpacity
-                // style={[s.addBtnHeader, { backgroundColor: isDark ? '#1C1C1E' : '#F5F5F7', borderColor: isDark ? '#2C2C2E' : '#E8E8ED' }]}
-                activeOpacity={0.7}
+              <GlassIconButton
+                name="plus"
+                accessibilityLabel="Create category"
                 onPress={() => router.push('/create-category')}
-              >
-                <Ionicons name="add" size={24} color={colors.text} />
-              </TouchableOpacity>
+              />
             </View>
           </View>
         </SafeAreaView>
@@ -109,50 +101,26 @@ export default function CategoriesScreen() {
       >
         {/* Filter tabs scroll with content (no sticky overlap with pinned header) */}
         <View style={[s.filterWrapper, { borderBottomColor: colors.separator }]}>
-          <CategoriesTabs active={activeTab} onSelect={setActiveTab} />
+          <TypeFilter value={activeTab} onChange={setActiveTab} />
         </View>
 
         {/* List Section */}
         <View style={[s.listBody, { backgroundColor: colors.bg }]}>
-          <View style={[s.list, { backgroundColor: colors.bg }]}>
-            {filteredCategories.map((item, i) => (
-              <AnimatedListItem key={item.id} index={i} isFocused={isFocused}>
-                <View>
-                  <View style={s.row}>
-                    <View style={[s.iconOuter, { backgroundColor: colors.surface, borderColor: isDark ? '#1C1C1E' : '#f8f8f8' }]}>
-                      <View style={[s.iconBox, {
-                        backgroundColor: isDark ? '#1C1C1E' : '#F5F5F7',
-                        borderColor: isDark ? '#2C2C2E' : '#E8E8ED'
-                      }]}>
-                        <CategoryIcon name={item.icon} size={15} color={item.color} />
-                      </View>
-                    </View>
-                    <View style={s.textSide}>
-                      <Text style={[typography.txTitle, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-                      <Text style={[typography.txSubtitle, { marginTop: 1, color: colors.textSecondary }]} numberOfLines={1}>Created: {item.createdAt}</Text>
-                    </View>
-                    <View style={s.actions}>
-                      <TouchableOpacity
-                        activeOpacity={0.7}
-                        style={s.miniBtn}
-                        onPress={() => router.push({
-                          pathname: '/create-category',
-                          params: { editId: item.id }
-                        })}
-                      >
-                        <Ionicons name="pencil-outline" size={16} color={colors.textTertiary} />
-                      </TouchableOpacity>
-                      <TouchableOpacity activeOpacity={0.7} style={s.miniBtn} onPress={() => handleDeleteTrigger(item.id, item.name)}>
-                        <Ionicons name="trash-outline" size={16} color={colors.red} />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                  {i < filteredCategories.length - 1 && <View style={[s.separator, { backgroundColor: colors.separator }]} />}
-                </View>
-              </AnimatedListItem>
+          <View style={s.grid}>
+            {filteredCategories.map(item => (
+              <CategoryCard
+                key={item.id}
+                category={item}
+                count={txCounts[item.id] || 0}
+                width={cardWidth}
+                onLongPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
+                  setMenuCategory(item);
+                }}
+              />
             ))}
             {filteredCategories.length === 0 && (
-              <View style={{ paddingTop: 40, alignItems: 'center' }}>
+              <View style={s.emptyState}>
                 <Text style={{ fontFamily: 'Inter_400Regular', color: colors.textTertiary, fontSize: 14 }}>No categories yet</Text>
               </View>
             )}
@@ -172,6 +140,52 @@ export default function CategoriesScreen() {
           message={`Delete "${deleteName}"? This action cannot be undone.`}
         />
       </ScrollView>
+
+      {menuCategory && (
+        <BottomSheet overlay heightRatio={0.36} onClose={() => setMenuCategory(null)}>
+          <View style={s.sheetContent}>
+            <View style={s.sheetHeader}>
+              <View style={[s.cardIcon, { backgroundColor: `${menuCategory.color}1F`, width: 44, height: 44, borderRadius: 14 }]}>
+                <CategoryIcon name={menuCategory.icon} size={24} color={menuCategory.color} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[s.sheetTitle, { color: colors.text }]} numberOfLines={1}>
+                  {menuCategory.name}
+                </Text>
+                <Text style={[s.sheetSubtitle, { color: colors.textSecondary }]}>
+                  Category
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={[s.sheetAction, { backgroundColor: colors.surface }]}
+              onPress={() => {
+                const id = menuCategory.id;
+                setMenuCategory(null);
+                router.push({ pathname: '/create-category', params: { editId: id } });
+              }}
+            >
+              <Ionicons name="pencil-outline" size={19} color={colors.text} />
+              <Text style={[s.sheetActionText, { color: colors.text }]}>Edit category</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={[s.sheetAction, { backgroundColor: colors.red + '12' }]}
+              onPress={() => {
+                const { id, name } = menuCategory;
+                setMenuCategory(null);
+                handleDeleteTrigger(id, name);
+              }}
+            >
+              <Ionicons name="trash-outline" size={19} color={colors.red} />
+              <Text style={[s.sheetActionText, { color: colors.red }]}>Delete category</Text>
+            </TouchableOpacity>
+          </View>
+        </BottomSheet>
+      )}
     </View>
   );
 }
@@ -199,17 +213,30 @@ const s = StyleSheet.create({
 
   stickyFilterContainer: { zIndex: 10 },
   filterWrapper: { paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  filterRow: { gap: 8, alignItems: 'center' },
-  filterPill: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20 },
 
   listBody: { paddingHorizontal: 14, paddingBottom: 40 },
-  list: {},
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
-  iconOuter: { width: 44, height: 44, borderRadius: 13, borderWidth: 1, padding: 1, marginRight: 12, alignItems: 'center', justifyContent: 'center' },
-  iconBox: { width: 38, height: 38, borderRadius: 11, borderWidth: 1.3, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
-  textSide: { flex: 1, marginRight: 8 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 44 + 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: CARD_GAP, paddingTop: 10 },
+  cardIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyState: { width: '100%', paddingTop: 40, alignItems: 'center' },
 
-  actions: { flexDirection: 'row', gap: 4 },
-  miniBtn: { width: 32, height: 32, justifyContent: 'center', alignItems: 'center' },
+  sheetContent: { flex: 1, paddingHorizontal: 20, paddingTop: 4 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  sheetTitle: { fontFamily: 'Inter_700Bold', fontSize: 18, letterSpacing: -0.3 },
+  sheetSubtitle: { fontFamily: 'Inter_400Regular', fontSize: 13, marginTop: 2 },
+  sheetAction: {
+    height: 54,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    marginTop: 10,
+  },
+  sheetActionText: { fontFamily: 'Inter_600SemiBold', fontSize: 15 },
 });

@@ -1,31 +1,44 @@
 import { typography } from '../constants/typography';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Platform, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StatusBar, StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { useThemeStore } from '../store/themeStore';
+import { GlassIconButton } from './ui/glass-icon-button';
 
 interface FormHeaderProps {
   title: string;
   flush?: boolean;
+  style?: StyleProp<ViewStyle>;
+  glassClose?: boolean;
 }
 
-export function FormHeader({ title, flush }: FormHeaderProps) {
+export function FormHeader({ title, flush, style, glassClose }: FormHeaderProps) {
   const router = useRouter();
   const { colors } = useThemeStore();
 
   return (
-    <View style={[styles.headerContainer, flush && { marginTop: 0 }]}>
+    <View style={[styles.headerContainer, flush && { marginTop: 0 }, style]}>
       {/* Title Row */}
       <View style={styles.titleRow}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={[typography.headingLarge, { fontSize: 28, lineHeight: 34, color: colors.text }]}>{title}</Text>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            style={{ padding: 4 }}
-          >
-            <Ionicons name="close" size={24} color={colors.textSecondary} />
-          </TouchableOpacity>
+          {glassClose ? (
+            <GlassIconButton
+              name="close"
+              size={36}
+              iconSize={18}
+              accessibilityLabel="Close"
+              onPress={() => router.back()}
+            />
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => router.back()}
+              style={{ padding: 4 }}
+            >
+              <Ionicons name="close" size={24} color={colors.textSecondary} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </View>
