@@ -4,12 +4,26 @@ import customParseFormat from 'dayjs/plugin/customParseFormat';
 dayjs.extend(customParseFormat);
 
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Dimensions,
+  Modal,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { PieChart } from 'react-native-gifted-charts';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop, Line as SvgLine, Text as SvgText } from 'react-native-svg';
 import { MainHeader } from '../../components/main-header';
+import { GlassIconButton } from '../../components/ui/glass-icon-button';
 import { useThemeStore } from '../../store/themeStore';
 import { useTransactions } from '../../store/transactionStore';
 
@@ -624,51 +638,13 @@ function SpendingHeatmap({
   );
 }
 
-// ─── Duration Filter (Buttons) ────────────────────────────────────────────
-const DURATION_OPTIONS = [
-  { key: 'W' as const, label: '7D' },
-  { key: 'M' as const, label: '30D' },
-  { key: 'Y' as const, label: '1Y' },
-  { key: 'A' as const, label: '∞' },
+// ─── Time Range Dropdown ───────────────────────────────────────────────
+const RANGE_OPTIONS: { key: 'W' | 'M' | 'Y' | 'A'; label: string }[] = [
+  { key: 'W', label: '7D' },
+  { key: 'M', label: '30D' },
+  { key: 'Y', label: '1Y' },
+  { key: 'A', label: 'All' },
 ];
-
-function DurationFilter({ value, onChange, isDark, colors }: {
-  value: 'W' | 'M' | 'Y' | 'A';
-  onChange: (v: 'W' | 'M' | 'Y' | 'A') => void;
-  isDark: boolean;
-  colors: any;
-}) {
-  return (
-    <View style={{ flexDirection: 'row', gap: 4 }}>
-      {DURATION_OPTIONS.map(opt => {
-        const isActive = value === opt.key;
-        return (
-          <TouchableOpacity
-            key={opt.key}
-            onPress={() => onChange(opt.key)}
-            activeOpacity={0.7}
-            style={{
-              paddingHorizontal: 10,
-              paddingVertical: 5,
-              borderRadius: 100,
-              backgroundColor: isDark ? '#1C1C1E' : '#F2F2F7',
-              borderWidth: 1,
-              borderColor: isActive ? colors.accent : 'transparent',
-            }}
-          >
-            <Text style={{
-              fontSize: 11,
-              fontFamily: isActive ? 'Inter_600SemiBold' : 'Inter_500Medium',
-              color: isActive ? colors.accent : colors.textSecondary,
-            }}>
-              {opt.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
-}
 
 // ─── Zoom Slider ───────────────────────────────────────────────────────────
 function ZoomSlider({ zoomLevel, setZoomLevel, isDark, colors }: { zoomLevel: number; setZoomLevel: (z: number) => void; isDark: boolean; colors: any }) {
@@ -734,6 +710,29 @@ export default function ActivitiesScreen() {
   const [hiddenCategories, setHiddenCategories] = useState<Set<string>>(new Set());
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
+
+  // Time range dropdown
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [rangeAnchor, setRangeAnchor] = useState<{ top: number; right: number } | null>(null);
+  const rangeBtnRef = useRef<View>(null);
+  const glassRim = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,17,17,0.08)';
+  const glassBg = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(17,17,17,0.07)';
+  const rangeLabel = RANGE_OPTIONS.find(opt => opt.key === activeRange)?.label ?? '30D';
+
+  const openRangeDropdown = useCallback(() => {
+    const node = rangeBtnRef.current;
+    if (!node) {
+      setRangeOpen(true);
+      return;
+    }
+    node.measureInWindow((x, y, width, height) => {
+      setRangeAnchor({
+        top: y + height + 8,
+        right: Math.max(12, Dimensions.get('window').width - (x + width)),
+      });
+      setRangeOpen(true);
+    });
+  }, []);
 
   const onPinnedLayout = React.useCallback((event: any) => {
     const { height } = event.nativeEvent.layout;
@@ -933,32 +932,38 @@ export default function ActivitiesScreen() {
         <SafeAreaView>
           <View style={styles.headerContentPadded}>
             <MainHeader />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={[typography.headingLarge, { fontSize: 28, lineHeight: 34, color: colors.text }]}>Activities</Text>
+            <View style={styles.titleRow}>
+              <Text style={[typography.headingLarge, { fontSize: 28, lineHeight: 34, color: colors.text }]}>
+                Stats
+              </Text>
 
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                {/* Duration filter buttons */}
-                <DurationFilter
-                  value={activeRange}
-                  onChange={setActiveRange}
-                  isDark={isDark}
-                  colors={colors}
-                />
-                {/* Category filter icon */}
-                {allCategoryNames.length > 0 && (
+              <View style={styles.titleActions}>
+                <View ref={rangeBtnRef} collapsable={false}>
                   <TouchableOpacity
-                    onPress={() => setCategoryDropdownOpen(o => !o)}
-                    activeOpacity={0.7}
-                    style={{
-                      width: 28, height: 28, borderRadius: 14,
-                      justifyContent: 'center', alignItems: 'center',
-                      backgroundColor: hiddenCategories.size > 0 ? colors.accent + '30' : 'transparent',
-                      borderColor: hiddenCategories.size > 0 ? colors.accent : colors.border,
-                      borderWidth: 1,
-                    }}
+                    activeOpacity={0.8}
+                    accessibilityLabel="Time range"
+                    onPress={openRangeDropdown}
+                    style={[
+                      styles.dropdownBtn,
+                      { backgroundColor: glassBg, borderColor: glassRim },
+                    ]}
                   >
-                    <Ionicons name="funnel-outline" size={13} color={hiddenCategories.size > 0 ? colors.accent : colors.textSecondary} />
+                    <Text style={[styles.dropdownBtnText, { color: colors.text }]}>
+                      {rangeLabel}
+                    </Text>
+                    <Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
                   </TouchableOpacity>
+                </View>
+
+                {allCategoryNames.length > 0 && (
+                  <GlassIconButton
+                    name="filter"
+                    size={40}
+                    iconSize={18}
+                    active={hiddenCategories.size > 0}
+                    accessibilityLabel="Filter categories"
+                    onPress={() => setCategoryDropdownOpen(o => !o)}
+                  />
                 )}
               </View>
             </View>
@@ -1130,12 +1135,115 @@ export default function ActivitiesScreen() {
           <SpendingHeatmap transactions={chartData.filteredTransactions} colors={colors} isDark={isDark} activeRange={activeRange} />
         </View>
       </ScrollView>
+
+      {rangeOpen && (
+        <Modal
+          transparent
+          visible
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={() => setRangeOpen(false)}
+        >
+          <Pressable style={styles.modalBackdrop} onPress={() => setRangeOpen(false)}>
+            <Pressable
+              onPress={event => event.stopPropagation()}
+              style={[
+                styles.rangePanel,
+                { top: rangeAnchor?.top ?? 140, right: rangeAnchor?.right ?? 16 },
+              ]}
+            >
+              <BlurView
+                intensity={isDark ? 30 : 20}
+                tint={isDark ? 'dark' : 'light'}
+                blurReductionFactor={2}
+                experimentalBlurMethod="dimezisBlurView"
+                style={[StyleSheet.absoluteFill, styles.rangeGlass]}
+              />
+              <View
+                pointerEvents="none"
+                style={[StyleSheet.absoluteFill, styles.rangeRim, { borderColor: glassRim }]}
+              />
+
+              <View style={{ zIndex: 1 }}>
+                {RANGE_OPTIONS.map(opt => {
+                  const isActive = opt.key === activeRange;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      onPress={() => {
+                        setActiveRange(opt.key);
+                        setRangeOpen(false);
+                      }}
+                      style={styles.rangeItem}
+                    >
+                      <Text
+                        style={[
+                          styles.rangeItemText,
+                          {
+                            color: isActive ? colors.text : colors.textSecondary,
+                            fontFamily: isActive ? 'Inter_600SemiBold' : 'Inter_400Regular',
+                          },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                      {isActive && <Ionicons name="checkmark" size={16} color={colors.text} />}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  titleActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dropdownBtn: {
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 100,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dropdownBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, letterSpacing: -0.2 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.12)' },
+  rangePanel: {
+    position: 'absolute',
+    width: 180,
+    borderRadius: 26,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    paddingVertical: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  rangeGlass: { borderRadius: 26, overflow: 'hidden' },
+  rangeRim: { borderRadius: 26, borderWidth: StyleSheet.hairlineWidth },
+  rangeItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  rangeItemText: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 14,
+    letterSpacing: -0.1,
+    lineHeight: 18,
+  },
   scrollContent: { paddingHorizontal: 12, paddingTop: 4 },
   header: { marginBottom: 4 },
   chartCard: { padding: 16, marginBottom: 4 },

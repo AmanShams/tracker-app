@@ -18,6 +18,7 @@ import {
   StatusBar,
   StyleSheet,
   Text,
+  TouchableOpacity,
   UIManager,
   View
 } from 'react-native';
@@ -25,7 +26,6 @@ import {
 import { typography } from '@/constants/typography';
 import { useRouter } from 'expo-router';
 import { ActionPopup } from '../../components/action-popup';
-import { AnimatedWobble } from '../../components/animated-wobble';
 import { CategoryIcon } from '../../components/category-icon';
 import { MainHeader } from '../../components/main-header';
 import { TransactionList } from '../../components/transaction-list';
@@ -302,7 +302,6 @@ export default function HomeScreen() {
   const { isDark, colors } = useThemeStore();
   const router = useRouter();
   const [menuTx, setMenuTx] = useState<Transaction | null>(null);
-  const glassBg = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(17,17,17,0.07)';
   const glassActiveBg = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(17,17,17,0.14)';
   const glassRim = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,17,17,0.08)';
   const [pinnedHeaderH, setPinnedHeaderH] = useState(180);
@@ -444,22 +443,34 @@ export default function HomeScreen() {
         removeClippedSubviews={Platform.OS === 'android'}
         stickyHeaderIndices={[0]}
       >
-        <View style={[s.txSectionHeaderSticky, { backgroundColor: colors.bg }]}>
+        <View style={[s.txSectionHeaderSticky, { backgroundColor: 'transparent' }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             {FILTERS.map(f => {
               const isActive = f === activeFilter;
               return (
-                <AnimatedWobble
+                <TouchableOpacity
                   key={f}
                   onPress={() => setActiveFilter(f)}
-                  containerStyle={[
-                    s.filterPill,
-                    {
-                      backgroundColor: isActive ? glassActiveBg : glassBg,
-                      borderColor: glassRim,
-                    },
-                  ]}
+                  activeOpacity={0.85}
+                  style={[s.filterPill, { borderColor: glassRim }]}
                 >
+                  <BlurView
+                    intensity={isDark ? 30 : 20}
+                    tint={isDark ? 'dark' : 'light'}
+                    blurReductionFactor={2}
+                    experimentalBlurMethod="dimezisBlurView"
+                    style={[StyleSheet.absoluteFill, s.filterGlass]}
+                  />
+                  {isActive && (
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        StyleSheet.absoluteFill,
+                        s.filterActiveFill,
+                        { backgroundColor: glassActiveBg },
+                      ]}
+                    />
+                  )}
                   <Text
                     style={[
                       isActive ? typography.filterActive : typography.filterInactive,
@@ -468,12 +479,20 @@ export default function HomeScreen() {
                   >
                     {f}
                   </Text>
-                </AnimatedWobble>
+                </TouchableOpacity>
               );
             })}
 
             {allCategoryNames.length > 0 && (
+
               <View ref={filterBtnRef} collapsable={false} style={s.categoryPill}>
+                <BlurView
+                  intensity={isDark ? 30 : 20}
+                  tint={isDark ? 'dark' : 'light'}
+                  blurReductionFactor={2}
+                  experimentalBlurMethod="dimezisBlurView"
+                  style={[StyleSheet.absoluteFill, s.filterGlass]}
+                />
                 <GlassIconButton
                   name="filter"
                   active={hiddenCategories.size > 0}
@@ -702,6 +721,8 @@ const s = StyleSheet.create({
   txSectionHeaderSticky: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 14, paddingTop: 20 },
   txHeaderMain: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   txListBody: { paddingHorizontal: 14, paddingBottom: 40, zIndex: 5 },
+  filterGlass: { borderRadius: 100, overflow: 'hidden' },
+  filterActiveFill: { borderRadius: 100 },
   filterPill: {
     height: 40,
     paddingHorizontal: 16,
