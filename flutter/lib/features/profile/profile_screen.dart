@@ -7,6 +7,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/theme/typography.dart';
 import '../../data/json_transfer.dart';
 import '../../models/transaction.dart';
+import '../../models/wallet.dart';
 import '../../state/providers.dart';
 import '../../widgets/main_header.dart';
 import '../../widgets/zen_bottom_sheet.dart';
@@ -20,6 +21,8 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = isDark ? ZenTheme.dark : ZenTheme.light;
+    final wallets = ref.watch(walletsProvider).value ?? const <Wallet>[];
+    final selectedCurrency = wallets.isNotEmpty ? wallets.first.currency : 'INR';
 
     return Container(
       color: colors.bg,
@@ -52,6 +55,12 @@ class ProfileScreen extends ConsumerWidget {
                 children: [
                   Text('Aman Dev', style: ZType.headingMedium.copyWith(color: colors.text)),
                   const SizedBox(height: 6),
+                  _CurrencyRow(
+                    currency: selectedCurrency,
+                    onChange: (newCurr) {
+                      ref.read(prefsProvider).setString('currency', newCurr);
+                    },
+                  ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
@@ -98,6 +107,54 @@ class ProfileScreen extends ConsumerWidget {
             'Expense tracker · offline · SQLite',
             textAlign: TextAlign.center,
             style: ZType.caption.copyWith(color: colors.textTertiary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CurrencyRow extends StatelessWidget {
+  const _CurrencyRow({
+    required this.currency,
+    required this.onChange,
+  });
+
+  final String currency;
+  final VoidCallback onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = isDark ? ZenTheme.dark : ZenTheme.light;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF5F5F7),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            currency,
+            style: ZType.body.copyWith(
+              fontWeight: FontWeight.w500,
+              color: colors.text,
+            ),
+          ),
+          const SizedBox(width: 6),
+          PopupMenuButton<String>(
+            icon: Icon(Icons.arrow_drop_down, size: 16, color: colors.textTertiary),
+            onSelected: (String newCurr) {
+              onChange(newCurr);
+            },
+            itemBuilder: (_) => <PopupMenuItem<String>>[
+              const PopupMenuItem(value: 'INR', child: Text('₹ INR')),
+              const PopupMenuItem(value: 'USD', child: Text('$ USD')),
+              const PopupMenuItem(value: 'EUR', child: Text('€ EUR')),
+            ],
           ),
         ],
       ),

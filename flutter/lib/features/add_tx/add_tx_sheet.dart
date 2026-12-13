@@ -400,6 +400,8 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
                         isDense: true,
                         counterText: '',
                         border: InputBorder.none,
+                        enabledBorder: UnderlineInputBorder(borderSide: BorderSide.none),
+                        focusedBorder: UnderlineInputBorder(borderSide: BorderSide.none),
                         contentPadding: EdgeInsets.zero,
                         hintText: selected?.name ?? 'Title',
                         hintStyle: TextStyle(
@@ -535,6 +537,8 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
                   isDense: true,
                   counterText: '',
                   border: InputBorder.none,
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide.none),
+                  focusedBorder: UnderlineInputBorder(borderSide: BorderSide.none),
                   contentPadding: EdgeInsets.zero,
                   hintText: 'Description',
                   hintStyle: TextStyle(
