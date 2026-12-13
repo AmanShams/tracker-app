@@ -3,7 +3,7 @@
 Source app: `fixes` branch (React Native + Expo, `app/`, `components/`, `store/`).
 Target: Flutter app in `flutter/`.
 
-App name: **Expense Tracker**.
+App name: **Expense tracker**.
 
 Status: phase 1 (shell) and phase 2 (home) are built. See `PROGRESS.md`.
 

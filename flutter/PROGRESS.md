@@ -4,7 +4,7 @@ Branch: `flutter`. Source of truth for features: `REQUIREMENTS.md`.
 Plan and rules: `MIGRATION_PLAN.md`.
 
 Last update: phase 1 (app shell) and phase 2 (home screen, data layer) are up.
-App name: **Expense Tracker** (Android label, iOS display name, `MaterialApp.title`,
+App name: **Expense tracker** (Android label, iOS display name, `MaterialApp.title`,
 Dart package `expense_tracker`).
 
 ## Run it

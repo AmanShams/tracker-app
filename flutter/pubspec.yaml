@@ -1,5 +1,5 @@
 name: expense_tracker
-description: "Expense Tracker — offline money tracker."
+description: "Expense tracker — offline money tracker."
 publish_to: 'none'
 version: 0.1.0+1
 

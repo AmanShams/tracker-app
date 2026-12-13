@@ -15,7 +15,7 @@ class TrackerApp extends ConsumerWidget {
     final mode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(
-      title: 'Expense Tracker',
+      title: 'Expense tracker',
       debugShowCheckedModeBanner: false,
       theme: zenThemeData(ZenTheme.light),
       darkTheme: zenThemeData(ZenTheme.dark),
