@@ -5,6 +5,7 @@ import '../core/theme/tokens.dart';
 import '../features/add_tx/add_tx_sheet.dart';
 import '../features/categories/categories_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/profile/profile_screen.dart';
 import '../features/placeholders/placeholder_screen.dart';
 import '../widgets/glass_tab_bar.dart';
 
@@ -76,10 +77,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/profile',
-              builder: (_, _) => const PlaceholderScreen(
-                title: 'Profile',
-                message: 'Settings, import and export come after the home screen.',
-              ),
+              builder: (_, _) => const ProfileScreen(),
             ),
           ],
         ),

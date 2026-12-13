@@ -3,9 +3,13 @@
 Branch: `flutter`. Source of truth for features: `REQUIREMENTS.md`.
 Plan and rules: `MIGRATION_PLAN.md`.
 
-Last update: phase 1 (app shell), phase 2 (home) and phase 3 (add/edit form) are up.
+Last update: phases 1-5 are up: shell, home, add/edit form, detail sheet,
+categories, profile with JSON export/import.
 App name: **Expense tracker** (Android label, iOS display name, `MaterialApp.title`,
 Dart package `expense_tracker`).
+App id: **`com.aman.expensetracker`** (Android `applicationId` and namespace, iOS
+bundle id). The old React Native app uses `com.aman.tracker`, so both apps
+install side by side and the old data is not touched.
 
 ## Run it
 
@@ -99,6 +103,19 @@ on your phone.
   Saves through `categoriesProvider.add` / `replaceCategory` (createdAt kept).
 - Reusable widgets: `lib/widgets/type_filter.dart`, `lib/widgets/category_card.dart`.
 
+### Profile and data transfer
+
+- `lib/features/profile/profile_screen.dart` — avatar block plus the two data
+  rows. Reminders and sound are not shown (LATER).
+- **Export:** bottom sheet with selectable JSON, `Copy` and `Share`
+  (share_plus). Format matches the old `app/export-json.tsx` keys.
+- **Import:** bottom sheet with a paste box, `Paste` and `Import`. Reads the old
+  app's JSON list, creates missing categories by name and type, points every
+  row at the default wallet, then inserts in one batch
+  (`lib/data/json_transfer.dart`).
+- Migration path from the old app: old app → Profile → Export JSON → copy →
+  new app → Profile → Import JSON → Paste → Import.
+
 ### Home screen
 
 - `lib/features/home/home_screen.dart` — `CustomScrollView` + `SliverList.builder`,
@@ -174,8 +191,9 @@ missing; the app uses Material icons, so it does not matter.
 
 ## Next steps (in order)
 
-1. Profile: settings list, theme switch, export/import JSON.
-2. Legacy import from the old app's AsyncStorage JSON.
+1. Real device test of install, add, edit, detail, categories, import.
+2. Theme switch (dark/light) in Profile — the theme already follows the system.
+3. Decide the `$` vs `Rs` prefix in the form.
 3. Profile + export/import JSON (files and clipboard).
 4. Then the LATER block: stats, reminders, notifications, wallet management.
 
