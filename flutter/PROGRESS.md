@@ -1,0 +1,136 @@
+# Progress — Flutter migration
+
+Branch: `flutter`. Source of truth for features: `REQUIREMENTS.md`.
+Plan and rules: `MIGRATION_PLAN.md`.
+
+Last update: phase 1 (app shell) and phase 2 (home screen, data layer) are up.
+App name: **Expense Tracker** (Android label, iOS display name, `MaterialApp.title`,
+Dart package `expense_tracker`).
+
+## Run it
+
+```bash
+cd flutter
+flutter pub get
+flutter run --dart-define=DEMO_DATA=true
+```
+
+`DEMO_DATA=true` fills an empty database with 12 sample transactions. It never
+writes them to disk. Without the flag, the app shows the real (empty) data.
+
+## Checks that passed
+
+| Check | Result |
+|---|---|
+| `flutter analyze` | 0 errors, 0 warnings (8 info lints remain) |
+| `flutter build bundle --dart-define=DEMO_DATA=true` | builds; assets and 4 Inter fonts are in the bundle |
+| `flutter pub get` | ok |
+| Run on a phone | **not done** — no device/emulator here |
+
+So: the code compiles and bundles, but I have not seen the screen. The UI is
+unverified. Pixel parity, scroll smoothness and the glass blur must be checked
+on your phone.
+
+## What is built
+
+### Data layer (SQLite)
+
+- `lib/core/db/app_database.dart` — SQLite file `tracker.db`, WAL mode, schema v1.
+  Tables: `transactions`, `categories`, `wallets`, `meta`. Indexes on date,
+  status, category, wallet. Old JSON keys are kept in the model layer.
+- `lib/data/daos.dart` — `TransactionDao`, `CategoryDao`, `WalletDao`, plus
+  `LegacyImporter` (imports old shared_preferences JSON once, seeds the 34
+  default categories on a fresh install).
+- `lib/models/` — `Transaction`, `Category`, `Wallet` with tolerant `fromJson`
+  and the same `toJson` keys as the old app.
+- `lib/data/seed_categories.dart` — generated from `store/categoryStore.tsx`
+  by `flutter/tool/gen_seed_categories.mjs`. Do not edit by hand.
+- `lib/data/demo_transactions.dart` — sample rows for UI checks only.
+
+### State
+
+- `lib/state/providers.dart` — Riverpod: `databaseProvider`, `themeModeProvider`,
+  `transactionsProvider`, `categoriesProvider`, `walletsProvider`,
+  `balanceSummaryProvider`. Balance math matches `transactionStore.ts`
+  (only completed rows count; pending income/expense tracked separately).
+- `lib/features/home/home_state.dart` — `homeFilterProvider`, `homeRowsProvider`
+  (flat row list), `moneyStatsProvider`, `runningBalanceProvider`,
+  `homeCategoryNamesProvider` / `homeCategoryMetaProvider`.
+
+### Shell
+
+- `lib/routing/app_router.dart` — `StatefulShellRoute.indexedStack`, 4 branches,
+  custom shell with the tab bar in a `Stack` (content goes under the bar).
+- `lib/widgets/glass_tab_bar.dart` — 240×60 pill, radius 34, blur, rim,
+  4×56 px slots, 58 px add button.
+- `lib/widgets/app_icon.dart` — exact port of the old SVG paths (home, tag,
+  chart, user, plus, filter, check, close), same viewBox 16 and stroke math.
+- Placeholders for Categories, Stats, Profile, and the add sheet.
+
+### Home screen
+
+- `lib/features/home/home_screen.dart` — `CustomScrollView` + `SliverList.builder`,
+  collapse-to-pinned header at 50 px / 12 px, animated on its own
+  `AnimationController` (no `setState` per frame).
+- `balance_card.dart` — total with integer/decimal split, red when negative,
+  skeleton while loading, pending + scheduled chips, expandable breakdown
+  (pending/scheduled lists, totals, "All settled", "If settled"), Money In /
+  Money Out cards with the tapered sparkline.
+- `filter_row.dart` — All / Expense / Income pills and the glass category
+  dropdown (218 wide, radius 26, strike-through for hidden, "Show all").
+- `transaction_row.dart` — icon box, title, category · time, running balance,
+  signed amount, cancelled dim + badge, pending complete circle, scheduled
+  clock, long-press action popup (Edit placeholder, Delete works).
+- Theme: `lib/core/theme/tokens.dart` (all 18 tokens), `typography.dart`
+  (full scale), `app_theme.dart`. Fonts are bundled Inter 400/500/600/700.
+
+## Known gaps (fix in the next steps)
+
+1. **Category glyphs are approximations.** The old app used theSVG "glass"
+   icons and 13 brand logos. Now they map to Material icons in
+   `lib/widgets/category_icon.dart`. Layout and colors are right, the glyphs
+   are not exact. Port the SVGs as assets and swap the widget.
+2. **No paging.** The old list loaded 30 rows at a time. `SliverList` is lazy,
+   so there is no jank; if a huge list appears, add paging back.
+3. **No sound.** Flagged LATER by request. `assets/audio/*.mp3` are bundled but
+   unused, and Profile has no toggle yet.
+4. **Detail sheet is a stub.** Tap opens a summary sheet with a note.
+5. **Edit is a stub.** Long-press → Edit shows a "next step" sheet.
+6. Database tables exist only for transactions, categories, wallets. Loans,
+   persons, recurring templates, reservations, reminders stay LATER.
+7. Theme is stored in `flutter_theme_mode`. The old zustand key
+   (`theme-storage-vfinal-5`) is not parsed yet; default is light.
+8. `LegacyImporter` can read old JSON only where the old app wrote to
+   shared_preferences (iOS/web/dev). On Android, the old data lives in
+   AsyncStorage and needs the JSON export/import path (not built yet).
+9. Info lints: `unnecessary_underscores` in a few builders.
+
+## Next steps (in order)
+
+1. Add transaction sheet: keypad, type pills, pending toggle, category strip,
+   notes, save to SQLite, success sheet. **Sound stays off.**
+2. Transaction detail sheet: rows, status pill, edit entry.
+3. Edit mode for the form; `transactions.replaceTx` is ready.
+4. Categories screen + create/edit category (icon and color pickers).
+5. Profile + export/import JSON (files and clipboard).
+6. Then the LATER block: stats, reminders, notifications, wallet management.
+
+## Rules for the next agent
+
+- Do not invent colors. Use `ZenTheme.light/dark`. All 18 tokens are final.
+- Do not rename storage keys or JSON keys (`lib/core/storage/keys.dart`).
+- Watch one provider per widget. Avoid `ref.watch(transactionsProvider)` in big
+  screens; use the derived providers in `home_state.dart`.
+- One `BackdropFilter` per screen maximum, never inside a scrolling list.
+- `flutter analyze` must stay at 0 errors and 0 warnings.
+- Test on a real Android phone for scroll and blur. Do not trust the emulator
+  for frame timing.
+- Check `REQUIREMENTS.md` flags before you build anything: Stats, Reminders,
+  Notifications, Sound, Loans, Persons, Recurring, Reservations = LATER.
+
+## Open decisions
+
+1. Form amount prefix: old form showed `$`, everything else shows `Rs`.
+2. Keep ISO dates (`2026-12-13`) for new rows, or switch to `"Dec 13, '26"`?
+   The reader handles both.
+3. Start release builds only after phase 3; the APK size and splash are unset.

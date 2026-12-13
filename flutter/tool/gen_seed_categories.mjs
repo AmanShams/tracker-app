@@ -14,7 +14,7 @@ const rows = list
   .map(
     (c) =>
       `  Category(id: '${esc(c.id)}', name: '${esc(c.name)}', icon: '${esc(c.icon)}', ` +
-      `color: '${c.color}', type: '${c.type}', parentId: ${c.parentId ? `'${esc(c.parentId)}'` : 'null'}, ` +
+      `color: '${c.color}', type: ${c.type == 'income' ? 'CategoryType.income' : 'CategoryType.expense'}, parentId: ${c.parentId ? `'${esc(c.parentId)}'` : 'null'}, ` +
       `isSystem: ${!!c.isSystem}, isArchived: ${!!c.isArchived}, sortOrder: ${c.sortOrder}, createdAt: '${esc(c.createdAt)}'),`
   )
   .join('\n');

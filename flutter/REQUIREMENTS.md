@@ -3,7 +3,13 @@
 Source app: `fixes` branch (React Native + Expo, `app/`, `components/`, `store/`).
 Target: Flutter app in `flutter/`.
 
-Status of the package install: in progress (`pubspec.yaml` and `pubspec.lock` are modified).
+App name: **Expense Tracker**.
+
+Status: phase 1 (shell) and phase 2 (home) are built. See `PROGRESS.md`.
+
+Data store: **SQLite** (`sqflite`, file `tracker.db`, WAL, indexes). Shared
+preferences is kept only for the theme flag and for a one-time import of old
+JSON.
 
 ## How to read this file
 
@@ -25,6 +31,8 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 - R5. Haptics on tab press, category select, and long press.
 - R6. No UI jank: 60 fps on scroll and on any sheet open/close. See `MIGRATION_PLAN.md` §5.
 - R7. Data written by the old app must load in the new app with the same JSON keys.
+- R8. All data lives in SQLite. No JSON blob as the primary store.
+- R9. No sound in this phase (see P3 and N9).
 
 ---
 
@@ -114,7 +122,7 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 |---|---|---|---|
 | P1 | Profile card | **NOW** | Avatar with initials, name, "Premium Plan" pill (static). |
 | P2 | Settings rows | **NOW** | Icon box, title, chevron or toggle. |
-| P3 | Sound Effects toggle | **NOW** | Saved. Off = no MP3 playback. |
+| P3 | Sound Effects toggle | **LATER** | Flagged non-important by the owner. Row hidden for now. |
 | P4 | Reminders row | **LATER** | Route exists, screen is not built. Show the row, disabled or "coming soon". |
 | P5 | Import JSON row | **NOW** | Opens import screen. |
 | P6 | Export JSON row | **NOW** | Opens export screen. |
@@ -167,7 +175,7 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 | N6 | Reply action → new expense | **LATER** | Typed reply from the notification creates an expense via `parseExpenseInput`. |
 | N7 | Tap action | **LATER** | Opens the app. |
 | N8 | Cancel + re-sync | **LATER** | Cancel all, then schedule again from the reminder list. |
-| N9 | Sounds | **NOW (part)** | `trx.mp3` and `spent.mp3` play on transaction save. The notification part waits. |
+| N9 | Sounds | **LATER** | `trx.mp3` and `spent.mp3` are copied into `assets/audio/` but playback is off. Non-important. |
 
 ## 12. Data model — keep all of it
 
@@ -181,7 +189,7 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 | M6 | Recurring template | **LATER** | Model only. No screens. |
 | M7 | Reservation | **LATER** | Model only. No screens. |
 | M8 | Reminder | **LATER** | Model only. |
-| M9 | Storage keys | **NOW** | `transactions_data`, `categories_data`, `wallets_data`, `loans_data`, `persons_data`, `recurring_templates_data`, `reservations_data`, `reminders_data_v2`, plus schema version and backup keys. |
+| M9 | JSON keys + SQLite | **NOW** | SQLite is the store. The old keys (`transactions_data`, `categories_data`, `wallets_data`, `loans_data`, `persons_data`, `recurring_templates_data`, `reservations_data`, `reminders_data_v2`) stay for import and export only. |
 | M10 | Schema migration | **NOW** | Version key, version 1 → 2 upgrade, backups (`1_transactions`, `1_categories`, `1_reminders`, `1_balance`), remove old `budgets_data`, `savings_data`, `balance_data`. |
 | M11 | Balances | **NOW** | Recalculate wallet balances from completed transactions. `totalBalance`, `pendingExpenses`, `pendingIncome`, `upcomingAmount`. |
 | M12 | Chart cache | **LATER** | `chart_cache_data`. Not needed until the stats screen. |
