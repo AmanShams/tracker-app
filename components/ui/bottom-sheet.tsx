@@ -126,23 +126,22 @@ export function BottomSheet({
 
   return (
     <View style={[styles.root, overlay && styles.overlay]}>
+      {/* Blur stays at full opacity: animating it hides the blur on Android. */}
+      <BlurView
+        pointerEvents="none"
+        intensity={isDark ? 45 : 35}
+        blurReductionFactor={2}
+        tint={isDark ? 'dark' : 'light'}
+        experimentalBlurMethod="dimezisBlurView"
+        style={StyleSheet.absoluteFill}
+      />
       <Animated.View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { opacity: backdrop }]}
-      >
-        <BlurView
-          intensity={isDark ? 30 : 45}
-          tint={isDark ? 'dark' : 'light'}
-          experimentalBlurMethod="dimezisBlurView"
-          style={StyleSheet.absoluteFill}
-        />
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: isDark ? 'rgba(0,0,0,0.52)' : 'rgba(0,0,0,0.35)' },
-          ]}
-        />
-      </Animated.View>
+        style={[
+          StyleSheet.absoluteFill,
+          { opacity: backdrop, backgroundColor: isDark ? 'rgba(0,0,0,0.12)' : 'transparent' },
+        ]}
+      />
 
       <Pressable style={StyleSheet.absoluteFill} onPress={animateOut} />
 

@@ -54,9 +54,12 @@ function formatAmount(raw: string): string {
 export function CreateTransactionForm({
   initialType,
   editId,
+  onClose,
 }: {
   initialType?: TransactionType;
   editId?: string;
+  /** Called instead of router.back() when the form is shown as an overlay. */
+  onClose?: () => void;
 }) {
   const router = useRouter();
   const { categories } = useCategories();
@@ -257,7 +260,7 @@ export function CreateTransactionForm({
     setSuccess({ name, amount: numericAmount, type, category, pending });
   };
 
-  const closeAll = () => router.back();
+  const closeAll = () => (onClose ? onClose() : router.back());
 
   const surface = isDark ? colors.bg : '#FFFFFF';
   const softKey = isDark ? '#2C2C2E' : '#F6F6F8';

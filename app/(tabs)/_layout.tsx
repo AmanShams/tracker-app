@@ -1,9 +1,11 @@
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs } from 'expo-router';
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { AnimatedScale } from '../../components/animated-scale';
+import { CreateTransactionForm } from '../../components/create-transaction-form';
+import { useTxFormStore } from '../../store/txFormStore';
 import { AppIcon, AppIconName } from '../../components/ui/app-icon';
 import { useThemeStore } from '../../store/themeStore';
 
@@ -17,7 +19,6 @@ const TABS: { name: string; icon: AppIconName; label: string }[] = [
 // ─── Custom Floating Glass Tab Bar ──────────────────────────────────────────
 function CustomTabBar({ state, navigation }: any) {
   const isDark = useThemeStore(s => s.isDark);
-  const router = useRouter();
   const foreground = isDark ? '#FFFFFF' : '#111111';
 
   const handleTabPress = (routeName: string) => {
@@ -91,7 +92,7 @@ function CustomTabBar({ state, navigation }: any) {
         scaleTo={0.88}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
-          router.push('/add-transaction');
+          useTxFormStore.getState().open();
         }}
         style={[styles.fab, { backgroundColor: foreground }]}
       >
@@ -107,7 +108,12 @@ function CustomTabBar({ state, navigation }: any) {
 }
 
 export default function TabLayout() {
+  const formVisible = useTxFormStore(s => s.visible);
+  const formEditId = useTxFormStore(s => s.editId);
+  const closeForm = useTxFormStore(s => s.close);
+
   return (
+    <>
     <Tabs
       tabBar={(props) => <CustomTabBar {...props} />}
       screenOptions={{
@@ -121,6 +127,13 @@ export default function TabLayout() {
       <Tabs.Screen name="activities" />
       <Tabs.Screen name="profile" />
     </Tabs>
+
+    {formVisible && (
+      <View style={StyleSheet.absoluteFill}>
+        <CreateTransactionForm key={formEditId ?? 'new'} editId={formEditId} onClose={closeForm} />
+      </View>
+    )}
+    </>
   );
 }
 

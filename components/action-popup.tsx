@@ -83,7 +83,15 @@ export function ActionPopup({
         />
       </TouchableOpacity>
 
-      <View style={[s.card, { borderColor: rim }]}>
+      <View
+        style={[
+          s.card,
+          {
+            borderColor: rim,
+            backgroundColor: isDark ? 'rgba(28,28,30,0.94)' : 'rgba(255,255,255,0.94)',
+          },
+        ]}
+      >
         <BlurView
           intensity={isDark ? 30 : 20}
           tint={isDark ? 'dark' : 'light'}

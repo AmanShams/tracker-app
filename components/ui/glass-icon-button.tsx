@@ -23,10 +23,10 @@ export function GlassIconButton({
   accessibilityLabel,
   style,
 }: GlassIconButtonProps) {
-  const { isDark } = useThemeStore();
-  const foreground = active ? '#7C6EEA' : isDark ? '#FFFFFF' : '#111111';
+  const { isDark, colors } = useThemeStore();
+  const foreground = active ? colors.primary : isDark ? '#FFFFFF' : '#111111';
   const rim = active
-    ? 'rgba(124,110,234,0.45)'
+    ? colors.primary + '73'
     : isDark
       ? 'rgba(255,255,255,0.16)'
       : 'rgba(17,17,17,0.08)';
@@ -41,9 +41,7 @@ export function GlassIconButton({
           height: size,
           borderRadius: radius,
           backgroundColor: active
-            ? isDark
-              ? 'rgba(124,110,234,0.28)'
-              : 'rgba(124,110,234,0.14)'
+            ? colors.primary + (isDark ? '47' : '24')
             : isDark
               ? 'rgba(255,255,255,0.12)'
               : 'rgba(17,17,17,0.08)',

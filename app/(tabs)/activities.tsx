@@ -23,6 +23,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { PieChart } from 'react-native-gifted-charts';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop, Line as SvgLine, Text as SvgText } from 'react-native-svg';
 import { MainHeader } from '../../components/main-header';
+import { AppIcon } from '../../components/ui/app-icon';
 import { GlassIconButton } from '../../components/ui/glass-icon-button';
 import { useThemeStore } from '../../store/themeStore';
 import { useTransactions } from '../../store/transactionStore';
@@ -640,9 +641,9 @@ function SpendingHeatmap({
 
 // ─── Time Range Dropdown ───────────────────────────────────────────────
 const RANGE_OPTIONS: { key: 'W' | 'M' | 'Y' | 'A'; label: string }[] = [
-  { key: 'W', label: '7D' },
-  { key: 'M', label: '30D' },
-  { key: 'Y', label: '1Y' },
+  { key: 'W', label: '7 Days' },
+  { key: 'M', label: '30 Days' },
+  { key: 'Y', label: '1 Year' },
   { key: 'A', label: 'All' },
 ];
 
@@ -717,7 +718,7 @@ export default function ActivitiesScreen() {
   const rangeBtnRef = useRef<View>(null);
   const glassRim = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(17,17,17,0.08)';
   const glassBg = isDark ? 'rgba(255,255,255,0.10)' : 'rgba(17,17,17,0.07)';
-  const rangeLabel = RANGE_OPTIONS.find(opt => opt.key === activeRange)?.label ?? '30D';
+  const rangeLabel = RANGE_OPTIONS.find(opt => opt.key === activeRange)?.label ?? '30 Days';
 
   const openRangeDropdown = useCallback(() => {
     const node = rangeBtnRef.current;
@@ -982,19 +983,28 @@ export default function ActivitiesScreen() {
             <Pressable onPress={() => setCategoryDropdownOpen(false)} style={{ position: 'absolute', top: -1000, left: -1000, right: -1000, bottom: -1000 }} />
             <View style={{
               position: 'absolute', top: 0, right: 0,
-              backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
-              borderRadius: 12,
-              borderWidth: 0.5,
-              borderColor: colors.separator,
-              paddingVertical: 4,
-              minWidth: 170,
+              width: 218,
+              backgroundColor: isDark ? 'rgba(28,28,30,0.94)' : 'rgba(255,255,255,0.94)',
+              borderRadius: 26,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: glassRim,
+              paddingVertical: 8,
+              overflow: 'hidden',
               shadowColor: '#000',
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: isDark ? 0.3 : 0.15,
-              shadowRadius: 12,
-              elevation: 10,
+              shadowOffset: { width: 0, height: 12 },
+              shadowOpacity: 0.18,
+              shadowRadius: 24,
+              elevation: 12,
             }}>
-              <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled>
+              <BlurView
+                pointerEvents="none"
+                intensity={isDark ? 45 : 35}
+                tint={isDark ? 'dark' : 'light'}
+                blurReductionFactor={2}
+                experimentalBlurMethod="dimezisBlurView"
+                style={StyleSheet.absoluteFill}
+              />
+              <ScrollView style={{ maxHeight: 300 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
                 {allCategoryNames.map(name => {
                   const hidden = hiddenCategories.has(name);
                   return (
@@ -1002,26 +1012,25 @@ export default function ActivitiesScreen() {
                       key={name}
                       onPress={() => toggleCategoryFilter(name)}
                       style={{
-                        flexDirection: 'row', alignItems: 'center', gap: 8,
-                        paddingHorizontal: 12, paddingVertical: 8,
-                        opacity: hidden ? 0.5 : 1,
+                        flexDirection: 'row', alignItems: 'center', gap: 9,
+                        paddingHorizontal: 12, paddingVertical: 9,
                       }}
                     >
-                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: categoryColors[name] || colors.text }} />
-                      <Text style={[typography.caption, {
+                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: categoryColors[name] || colors.text }} />
+                      <Text style={{
                         flex: 1,
+                        fontFamily: 'Inter_400Regular',
+                        fontSize: 14,
+                        letterSpacing: -0.1,
+                        lineHeight: 18,
                         color: hidden ? colors.textTertiary : colors.text,
-                        fontSize: 12,
-                        fontFamily: hidden ? 'Inter_400Regular' : 'Inter_500Medium',
                         textDecorationLine: hidden ? 'line-through' : 'none',
-                      }]} numberOfLines={1}>
+                      }} numberOfLines={1}>
                         {name}
                       </Text>
-                      <Ionicons
-                        name={hidden ? 'eye-off-outline' : 'eye-outline'}
-                        size={14}
-                        color={hidden ? colors.textTertiary : colors.textSecondary}
-                      />
+                      {!hidden && (
+                        <AppIcon name="check" size={24} color={colors.text} strokeWidth={1} />
+                      )}
                     </Pressable>
                   );
                 })}
@@ -1153,7 +1162,7 @@ export default function ActivitiesScreen() {
               ]}
             >
               <BlurView
-                intensity={isDark ? 30 : 20}
+                intensity={isDark ? 45 : 35}
                 tint={isDark ? 'dark' : 'light'}
                 blurReductionFactor={2}
                 experimentalBlurMethod="dimezisBlurView"
@@ -1187,7 +1196,9 @@ export default function ActivitiesScreen() {
                       >
                         {opt.label}
                       </Text>
-                      {isActive && <Ionicons name="checkmark" size={16} color={colors.text} />}
+                      {isActive && (
+                        <AppIcon name="check" size={24} color={colors.text} strokeWidth={1} />
+                      )}
                     </Pressable>
                   );
                 })}
@@ -1217,9 +1228,10 @@ const styles = StyleSheet.create({
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.12)' },
   rangePanel: {
     position: 'absolute',
-    width: 180,
+    width: 218,
     borderRadius: 26,
     borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent',
     overflow: 'hidden',
     paddingVertical: 8,
     shadowColor: '#000',
