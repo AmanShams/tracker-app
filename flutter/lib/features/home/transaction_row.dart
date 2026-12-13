@@ -10,6 +10,7 @@ import '../../state/providers.dart';
 import '../../widgets/action_popup.dart';
 import '../../widgets/category_icon.dart';
 import '../../widgets/zen_bottom_sheet.dart';
+import '../add_tx/add_tx_sheet.dart';
 
 /// Port of `components/transaction-item.tsx`.
 class TransactionRow extends ConsumerWidget {
@@ -234,17 +235,7 @@ class TransactionRow extends ConsumerWidget {
       ),
       title: tx.name,
       subtitle: '${tx.categoryName} · ${tx.time}',
-      onEdit: () {
-        ZenBottomSheet.show(
-          context,
-          heightRatio: 0.32,
-          child: ZenSheetMessage(
-            title: 'Edit transaction',
-            message: 'The form is the next build step.',
-            onClose: () => Navigator.of(context).pop(),
-          ),
-        );
-      },
+      onEdit: () => showAddTxSheet(context, editId: tx.id),
       onDelete: () => ref.read(transactionsProvider.notifier).delete(tx.id),
     );
   }

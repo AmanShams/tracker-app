@@ -3,7 +3,7 @@
 Branch: `flutter`. Source of truth for features: `REQUIREMENTS.md`.
 Plan and rules: `MIGRATION_PLAN.md`.
 
-Last update: phase 1 (app shell) and phase 2 (home screen, data layer) are up.
+Last update: phase 1 (app shell), phase 2 (home) and phase 3 (add/edit form) are up.
 App name: **Expense tracker** (Android label, iOS display name, `MaterialApp.title`,
 Dart package `expense_tracker`).
 
@@ -23,7 +23,7 @@ writes them to disk. Without the flag, the app shows the real (empty) data.
 | Check | Result |
 |---|---|
 | `flutter analyze` | 0 errors, 0 warnings (8 info lints remain) |
-| `flutter build bundle --dart-define=DEMO_DATA=true` | builds; assets and 4 Inter fonts are in the bundle |
+| `flutter build bundle --dart-define=DEMO_DATA=true` | builds; assets and 4 Inter fonts are in the bundle (re-checked after the form module) |
 | `flutter pub get` | ok |
 | Run on a phone | **not done** — no device/emulator here |
 
@@ -67,6 +67,19 @@ on your phone.
   chart, user, plus, filter, check, close), same viewBox 16 and stroke math.
 - Placeholders for Categories, Stats, Profile, and the add sheet.
 
+### Add / edit transaction
+
+- `lib/features/add_tx/add_tx_sheet.dart` — one sheet for create and edit:
+  expense/income pills, big amount with blinking cursor and `1,234.56` grouping,
+  title field with category-name hint, Pending switch, ranked category strip
+  with glow, description field, 4-column keypad (`1-9`, `00`, `0`, `.`,
+  backspace, tall check), and the success sheet
+  (`Transaction added/updated` → amount → category · status → Done).
+  Write path: `transactions.add` / `replaceTx` (SQLite). Edit keeps `createdAt`.
+- Opens from the tab bar `+` and from long-press → Edit on a row.
+- `lib/widgets/animated_wobble.dart`, `category_glow.dart`, `lib/core/utils/ids.dart`.
+- Sound is **off** (LATER). The success haptic remains.
+
 ### Home screen
 
 - `lib/features/home/home_screen.dart` — `CustomScrollView` + `SliverList.builder`,
@@ -95,7 +108,7 @@ on your phone.
 3. **No sound.** Flagged LATER by request. `assets/audio/*.mp3` are bundled but
    unused, and Profile has no toggle yet.
 4. **Detail sheet is a stub.** Tap opens a summary sheet with a note.
-5. **Edit is a stub.** Long-press → Edit shows a "next step" sheet.
+5. **Form amount prefix is `$`.** Parity with the old form. Decide `Rs` before release.
 6. Database tables exist only for transactions, categories, wallets. Loans,
    persons, recurring templates, reservations, reminders stay LATER.
 7. Theme is stored in `flutter_theme_mode`. The old zustand key
@@ -107,13 +120,21 @@ on your phone.
 
 ## Next steps (in order)
 
-1. Add transaction sheet: keypad, type pills, pending toggle, category strip,
-   notes, save to SQLite, success sheet. **Sound stays off.**
-2. Transaction detail sheet: rows, status pill, edit entry.
-3. Edit mode for the form; `transactions.replaceTx` is ready.
-4. Categories screen + create/edit category (icon and color pickers).
-5. Profile + export/import JSON (files and clipboard).
-6. Then the LATER block: stats, reminders, notifications, wallet management.
+1. Transaction detail sheet: rows, status pill, edit entry (the row tap still
+   opens a stub).
+2. Categories screen + create/edit category (icon and color pickers).
+3. Profile + export/import JSON (files and clipboard).
+4. Then the LATER block: stats, reminders, notifications, wallet management.
+
+## Build commands
+
+```bash
+flutter run --dart-define=DEMO_DATA=true
+flutter build apk --release --dart-define=DEMO_DATA=true   # build/app/outputs/flutter-apk/app-release.apk
+```
+
+Disk note: the release build needs a few GB free. On 2026-12-13 the drive was
+full and file writes failed; the build output folder was deleted to recover.
 
 ## Rules for the next agent
 

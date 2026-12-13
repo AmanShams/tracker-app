@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/theme/tokens.dart';
+import '../features/add_tx/add_tx_sheet.dart';
 import '../features/home/home_screen.dart';
 import '../features/placeholders/placeholder_screen.dart';
 import '../widgets/glass_tab_bar.dart';
-import '../widgets/zen_bottom_sheet.dart';
 
 /// Shell with an IndexedStack behind a floating glass tab bar. Each tab keeps
 /// its state and its scroll position.
@@ -34,16 +34,7 @@ class AppShell extends StatelessWidget {
                 index,
                 initialLocation: index == shell.currentIndex,
               ),
-              onAdd: () => ZenBottomSheet.show(
-                context,
-                heightRatio: 0.34,
-                child: ZenSheetMessage(
-                  title: 'Add transaction',
-                  message: 'The keypad form is the next build step. Home is ready '
-                      'to list what it saves.',
-                  onClose: () => Navigator.of(context).pop(),
-                ),
-              ),
+              onAdd: () => showAddTxSheet(context),
             ),
           ),
         ],
