@@ -9,8 +9,8 @@ import '../../models/transaction.dart';
 import '../../state/providers.dart';
 import '../../widgets/action_popup.dart';
 import '../../widgets/category_icon.dart';
-import '../../widgets/zen_bottom_sheet.dart';
 import '../add_tx/add_tx_sheet.dart';
+import '../tx_detail/tx_detail_sheet.dart';
 
 /// Port of `components/transaction-item.tsx`.
 class TransactionRow extends ConsumerWidget {
@@ -185,40 +185,7 @@ class TransactionRow extends ConsumerWidget {
     );
   }
 
-  void _openDetail(BuildContext context) {
-    ZenBottomSheet.show(
-      context,
-      heightRatio: 0.42,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 8, 22, 22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(tx.name, style: ZType.headingLarge.copyWith(color: _colors(context).text)),
-            const SizedBox(height: 6),
-            Text(
-              '${tx.categoryName} · ${tx.date} ${tx.time}',
-              style: ZType.bodySmall.copyWith(color: _colors(context).textSecondary),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              signedAmount(tx.amount, isIncome: tx.isIncome),
-              style: ZType.display.copyWith(
-                fontSize: 34,
-                height: 1.1,
-                color: tx.isIncome ? _colors(context).green : _colors(context).red,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              'Detail sheet comes in the next step.',
-              style: ZType.caption.copyWith(color: _colors(context).textTertiary),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  void _openDetail(BuildContext context) => showTxDetailSheet(context, tx.id);
 
   void _openActions(BuildContext context, WidgetRef ref) {
     ActionPopup.show(
@@ -240,8 +207,6 @@ class TransactionRow extends ConsumerWidget {
     );
   }
 
-  ZenColors _colors(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? ZenTheme.dark : ZenTheme.light;
 }
 
 /// Date group header: label on the left, hairline to the right.

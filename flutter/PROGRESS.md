@@ -25,7 +25,7 @@ writes them to disk. Without the flag, the app shows the real (empty) data.
 | `flutter analyze` | 0 errors, 0 warnings (8 info lints remain) |
 | `flutter build bundle --dart-define=DEMO_DATA=true` | builds; assets and 4 Inter fonts are in the bundle (re-checked after the form module) |
 | `flutter pub get` | ok |
-| `flutter build apk --release --dart-define=DEMO_DATA=true` | see "Build fix" below |
+| `flutter build apk --release --dart-define=DEMO_DATA=true` | builds: `build/app/outputs/flutter-apk/app-release.apk`, 51 MB (first run downloaded Android SDK Platform 35) |
 | Run on a phone | **not done** — no device/emulator here |
 
 So: the code compiles and bundles, but I have not seen the screen. The UI is
@@ -81,6 +81,24 @@ on your phone.
 - `lib/widgets/animated_wobble.dart`, `category_glow.dart`, `lib/core/utils/ids.dart`.
 - Sound is **off** (LATER). The success haptic remains.
 
+### Transaction detail sheet
+
+- `lib/features/tx_detail/tx_detail_sheet.dart` — port of `app/transaction.tsx`:
+  status pill (colour per status, chevron and tap-to-complete for pending or
+  scheduled), Edit pill, 86 px category circle, title, amount / date / type /
+  notes rows, then the Category and Wallet pills. Opens on a row tap.
+- Date helpers `formatDisplayDate`, `daysUntil` added to `core/format/dates.dart`.
+
+### Categories
+
+- `lib/features/categories/categories_screen.dart` — pinned header with the
+  `+` button, shared `TypeFilter`, 3-column grid of square cards, long-press
+  menu (Edit / Delete), empty state.
+- `lib/features/categories/category_form.dart` — Create / Edit Category page:
+  type pills, name field, 28-icon picker, 9 preset colours, save button.
+  Saves through `categoriesProvider.add` / `replaceCategory` (createdAt kept).
+- Reusable widgets: `lib/widgets/type_filter.dart`, `lib/widgets/category_card.dart`.
+
 ### Home screen
 
 - `lib/features/home/home_screen.dart` — `CustomScrollView` + `SliverList.builder`,
@@ -126,6 +144,11 @@ The release build failed for two reasons:
    that builds with the project's AGP (or raise AGP), test a release build,
    then add the manifest receivers back.
 
+Result: `flutter build apk --release --dart-define=DEMO_DATA=true` finished with
+exit 0 (51 MB APK). The first build also installed Android SDK Platform 35,
+which a dependency asks for. A harmless warning says Cupertino icon fonts are
+missing; the app uses Material icons, so it does not matter.
+
 ## Known gaps (fix in the next steps)
 
 1. **Category glyphs are approximations.** The old app used theSVG "glass"
@@ -136,7 +159,7 @@ The release build failed for two reasons:
    so there is no jank; if a huge list appears, add paging back.
 3. **No sound.** Flagged LATER by request. `assets/audio/*.mp3` are bundled but
    unused, and Profile has no toggle yet.
-4. **Detail sheet is a stub.** Tap opens a summary sheet with a note.
+4. ~~Detail sheet is a stub.~~ Done: `tx_detail_sheet.dart`.
 5. **Notification packages are removed** (build blocker). Re-add in the LATER
    phase with a compatible version.
 6. **Form amount prefix is `$`.** Parity with the old form. Decide `Rs` before release.
@@ -151,9 +174,8 @@ The release build failed for two reasons:
 
 ## Next steps (in order)
 
-1. Transaction detail sheet: rows, status pill, edit entry (the row tap still
-   opens a stub).
-2. Categories screen + create/edit category (icon and color pickers).
+1. Profile: settings list, theme switch, export/import JSON.
+2. Legacy import from the old app's AsyncStorage JSON.
 3. Profile + export/import JSON (files and clipboard).
 4. Then the LATER block: stats, reminders, notifications, wallet management.
 

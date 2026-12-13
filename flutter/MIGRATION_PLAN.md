@@ -19,7 +19,7 @@ This file holds the build order, the package map, and the parity and performance
 | `fl_chart` | Pie chart (LATER: stats screen only) | react-native-gifted-charts |
 | `flutter_svg` | Brand icons and custom SVG | react-native-svg + @thesvg |
 | `audioplayers` | `trx.mp3`, `spent.mp3` | expo-av |
-| `awesome_notifications` + `awesome_notifications_schedules` | Reminders, summaries, typed reply (LATER) | @notifee/react-native |
+| `awesome_notifications` + `awesome_notifications_schedules` | Reminders, summaries, typed reply (LATER). **Removed for now:** version 1.0.0 breaks the release build with Flutter 3.47 (AGP mismatch). Re-add a compatible version in the LATER phase. | @notifee/react-native |
 | `flutter_timezone` | Correct time zone for schedules (LATER) | — |
 | `path_provider`, `file_picker`, `share_plus` | Export and import files | expo-file-system, document picker |
 

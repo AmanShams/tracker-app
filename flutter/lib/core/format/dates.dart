@@ -53,6 +53,22 @@ String clockTime(DateTime time) {
   return '$hour12:$minute $ampm';
 }
 
+/// "05 Jun 2026" — the detail sheet style (`en-GB` short date).
+String formatDisplayDate(String raw) {
+  final parsed = parseZenDate(raw);
+  if (parsed == null) return raw;
+  return DateFormat('dd MMM yyyy').format(parsed);
+}
+
+/// Days from today to [raw]. Null when the value is not a date.
+int? daysUntil(String raw) {
+  final target = parseZenDate(raw);
+  if (target == null) return null;
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  return target.difference(today).inDays;
+}
+
 /// "Today" / "Yesterday" / "Apr 19, 2026" for date group headers.
 String relativeDateHeader(DateTime date) {
   final now = DateTime.now();

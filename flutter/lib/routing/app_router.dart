@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/theme/tokens.dart';
 import '../features/add_tx/add_tx_sheet.dart';
+import '../features/categories/categories_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/placeholders/placeholder_screen.dart';
 import '../widgets/glass_tab_bar.dart';
@@ -56,10 +57,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/categories',
-              builder: (_, _) => const PlaceholderScreen(
-                title: 'Categories',
-                message: 'Grid, long-press menu and the category form come next.',
-              ),
+              builder: (_, _) => const CategoriesScreen(),
             ),
           ],
         ),
