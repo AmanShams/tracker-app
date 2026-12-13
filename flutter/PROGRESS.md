@@ -25,6 +25,7 @@ writes them to disk. Without the flag, the app shows the real (empty) data.
 | `flutter analyze` | 0 errors, 0 warnings (8 info lints remain) |
 | `flutter build bundle --dart-define=DEMO_DATA=true` | builds; assets and 4 Inter fonts are in the bundle (re-checked after the form module) |
 | `flutter pub get` | ok |
+| `flutter build apk --release --dart-define=DEMO_DATA=true` | see "Build fix" below |
 | Run on a phone | **not done** — no device/emulator here |
 
 So: the code compiles and bundles, but I have not seen the screen. The UI is
@@ -97,6 +98,34 @@ on your phone.
 - Theme: `lib/core/theme/tokens.dart` (all 18 tokens), `typography.dart`
   (full scale), `app_theme.dart`. Fonts are bundled Inter 400/500/600/700.
 
+## Build fix (2026-12-13)
+
+The release build failed for two reasons:
+
+1. **Corrupt Gradle cache.**
+   `C:\Users\aman\.gradle\caches\journal-1\file-access.bin` reported
+   `CorruptedCacheException` and blocked every build.
+   Fix:
+   ```bash
+   # stop only Gradle daemons (safe):
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File tool/stop_gradle_daemons.ps1
+   rm -rf ~/.gradle/caches/journal-1
+   ```
+   If it still fails, delete the whole `~/.gradle/caches` folder. Gradle
+   downloads the files again (a few minutes).
+
+2. **`awesome_notifications` 1.0.0 does not build with Flutter 3.47.**
+   Its `android/build.gradle.kts` casts the source set to
+   `AndroidLibrarySourceSet`, which the AGP bundled with Flutter 3.47 does not
+   provide. The error was:
+   `DefaultAndroidSourceSet_Decorated cannot be cast to AndroidLibrarySourceSet`.
+
+   Action: removed `awesome_notifications`, `awesome_notifications_schedules`
+   and `flutter_timezone` from `pubspec.yaml`. Notifications are **LATER**, so
+   nothing in the current UI needs them. When that phase starts, pick a version
+   that builds with the project's AGP (or raise AGP), test a release build,
+   then add the manifest receivers back.
+
 ## Known gaps (fix in the next steps)
 
 1. **Category glyphs are approximations.** The old app used theSVG "glass"
@@ -108,7 +137,9 @@ on your phone.
 3. **No sound.** Flagged LATER by request. `assets/audio/*.mp3` are bundled but
    unused, and Profile has no toggle yet.
 4. **Detail sheet is a stub.** Tap opens a summary sheet with a note.
-5. **Form amount prefix is `$`.** Parity with the old form. Decide `Rs` before release.
+5. **Notification packages are removed** (build blocker). Re-add in the LATER
+   phase with a compatible version.
+6. **Form amount prefix is `$`.** Parity with the old form. Decide `Rs` before release.
 6. Database tables exist only for transactions, categories, wallets. Loans,
    persons, recurring templates, reservations, reminders stay LATER.
 7. Theme is stored in `flutter_theme_mode`. The old zustand key
