@@ -165,6 +165,7 @@ export default function RootLayout() {
                             <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
                             <Stack.Screen name="edit-reminder" options={{ title: 'Set Reminder' }} />
                             <Stack.Screen name="import-json" options={{ headerShown: false }} />
+                            <Stack.Screen name="export-json" options={{ headerShown: false }} />
                           </Stack>
 
                           <StatusBar style={isDark ? 'light' : 'dark'} />

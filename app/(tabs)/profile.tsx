@@ -45,6 +45,7 @@ export default function ProfileScreen() {
     { id: 'sound', title: 'Sound Effects', icon: soundEnabled ? 'volume-high-outline' : 'volume-mute-outline', isToggle: true },
     { id: 'reminders', title: 'Reminders', icon: 'notifications-outline' },
     { id: 'import_json', title: 'Import Transactions (JSON)', icon: 'download-outline' },
+    { id: 'export_json', title: 'Export Transactions (JSON)', icon: 'share-outline' },
     // { id: '3', title: 'Payment Methods', icon: 'card-outline' },
     // { id: '4', title: 'Data & Privacy', icon: 'finger-print-outline' },
     // { id: '5', title: 'Help & Support', icon: 'help-circle-outline' },
@@ -112,6 +113,8 @@ export default function ProfileScreen() {
                     router.push('/reminders');
                   } else if (item.id === 'import_json') {
                     router.push('/import-json');
+                  } else if (item.id === 'export_json') {
+                    router.push('/export-json');
                   } else if (item.id === 'sound') {
                     toggleSound();
                   } else if (item.isToggle) {
