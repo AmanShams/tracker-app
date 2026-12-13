@@ -58,7 +58,9 @@ class ProfileScreen extends ConsumerWidget {
                   _CurrencyRow(
                     currency: selectedCurrency,
                     onChange: (newCurr) {
-                      ref.read(prefsProvider).setString('currency', newCurr);
+                      if (newCurr != null) {
+                        ref.read(prefsProvider).setString('currency', newCurr);
+                      }
                     },
                   ),
                   Container(
@@ -121,7 +123,7 @@ class _CurrencyRow extends StatelessWidget {
   });
 
   final String currency;
-  final VoidCallback onChange;
+  final void Function(String?) onChange;
 
   @override
   Widget build(BuildContext context) {
@@ -147,13 +149,13 @@ class _CurrencyRow extends StatelessWidget {
           const SizedBox(width: 6),
           PopupMenuButton<String>(
             icon: Icon(Icons.arrow_drop_down, size: 16, color: colors.textTertiary),
-            onSelected: (String newCurr) {
+            onSelected: (String? newCurr) {
               onChange(newCurr);
             },
-            itemBuilder: (_) => <PopupMenuItem<String>>[
-              const PopupMenuItem(value: 'INR', child: Text('₹ INR')),
-              const PopupMenuItem(value: 'USD', child: Text('$ USD')),
-              const PopupMenuItem(value: 'EUR', child: Text('€ EUR')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'INR', child: const Text('INR')),
+              PopupMenuItem(value: 'USD', child: const Text('USD')),
+              PopupMenuItem(value: 'EUR', child: const Text('EUR')),
             ],
           ),
         ],

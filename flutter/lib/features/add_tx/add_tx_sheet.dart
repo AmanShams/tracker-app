@@ -54,10 +54,12 @@ Future<void> showAddTxSheet(
   return ZenBottomSheet.show(
     context,
     heightRatio: ratio,
-    child: AddTxSheet(
-      editId: editId,
-      initialType: initialType,
-      hostContext: hostContext,
+    child: Material(
+      child: AddTxSheet(
+        editId: editId,
+        initialType: initialType,
+        hostContext: hostContext,
+      ),
     ),
   );
 }
@@ -816,7 +818,8 @@ Future<void> showSuccessSheet(
   return ZenBottomSheet.show(
     context,
     heightRatio: 0.46,
-    child: Padding(
+    child: Material(
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -881,6 +884,7 @@ Future<void> showSuccessSheet(
           }),
         ],
       ),
+    ),
     ),
   );
 }

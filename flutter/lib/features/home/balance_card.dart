@@ -54,9 +54,8 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
     final scheduledOut = scheduledExpenseTxs.fold(0.0, (sum, tx) => sum + tx.amount);
 
     final balanceStr = balance.abs().toStringAsFixed(2);
-    final dot = balanceStr.indexOf('.');
-    final integerPart = grouped(int.parse(balanceStr.substring(0, dot)));
-    final decimals = balanceStr.substring(dot + 1);
+    final dotIdx = balanceStr.indexOf('.');
+    final hasDot = dotIdx > 0;
 
     final innerCard = isDark ? const Color(0xFF232326) : const Color(0xFFF7F7FA);
     final innerBorder = isDark ? const Color(0x0DFFFFFF) : const Color(0x0A111111);
@@ -74,34 +73,24 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                 style: ZType.balanceCardLabel.copyWith(color: colors.textSecondary),
                 textAlign: TextAlign.center,
               ),
-              if (loaded)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text('Rs :', style: ZType.balanceCurrency.copyWith(color: colors.textSecondary)),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${balance < 0 ? '-' : ''}$integerPart',
-                      style: ZType.balanceInteger.copyWith(color: balance < 0 ? colors.red : colors.text),
-                    ),
-                    Text(
-                      '.$decimals',
-                      style: ZType.balanceDecimal.copyWith(color: balance < 0 ? colors.red : colors.textSecondary),
-                    ),
-                  ],
-                )
-              else
-                Container(
-                  width: 170,
-                  height: 46,
-                  margin: const EdgeInsets.only(top: 6, bottom: 8),
-                  decoration: BoxDecoration(
-                    color: colors.border,
-                    borderRadius: BorderRadius.circular(12),
+              // Always show the balance amount row (Rs 0.00 when not loaded).
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text('Rs :', style: ZType.balanceCurrency.copyWith(color: colors.textSecondary)),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${balance < 0 ? '-' : ''}${hasDot ? grouped(int.parse(balanceStr.substring(0, dotIdx))) : '0'}',
+                    style: ZType.balanceInteger.copyWith(color: colors.text),
                   ),
-                ),
+                  Text(
+                    '.${hasDot ? balanceStr.substring(dotIdx + 1) : '00'}',
+                    style: ZType.balanceDecimal.copyWith(color: colors.textSecondary),
+                  ),
+                ],
+              ),
               if (loaded && (pendingOut > 0 || pendingIn > 0 || scheduledIn > 0 || scheduledOut > 0))
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
