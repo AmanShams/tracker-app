@@ -123,8 +123,9 @@ on your phone.
   `AnimationController` (no `setState` per frame).
 - `balance_card.dart` — total with integer/decimal split, red when negative,
   skeleton while loading, pending + scheduled chips, expandable breakdown
-  (pending/scheduled lists, totals, "All settled", "If settled"), Money In /
-  Money Out cards with the tapered sparkline.
+  (pending/scheduled lists, totals, "All settled", "If settled"), Income /
+  Expense cards that show the current calendar month total, a `Mon · ±N%`
+  change against last month, and the tapered sparkline.
 - `filter_row.dart` — All / Expense / Income pills and the glass category
   dropdown (218 wide, radius 26, strike-through for hidden, "Show all").
 - `transaction_row.dart` — icon box, title, category · time, running balance,

@@ -7,8 +7,8 @@ import '../../core/theme/tokens.dart';
 import '../../core/theme/typography.dart';
 import '../../data/json_transfer.dart';
 import '../../models/transaction.dart';
-import '../../models/wallet.dart';
 import '../../state/providers.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/main_header.dart';
 import '../../widgets/zen_bottom_sheet.dart';
 
@@ -21,10 +21,7 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = isDark ? ZenTheme.dark : ZenTheme.light;
-    final wallets = ref.watch(walletsProvider).value ?? const <Wallet>[];
-    final selectedCurrency = wallets.isNotEmpty
-        ? wallets.first.currency
-        : 'INR';
+    final selectedCurrency = ref.watch(currencyCodeProvider);
 
     return Container(
       color: colors.bg,
@@ -42,60 +39,90 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 18),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 width: 64,
                 height: 64,
+                padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: colors.accent.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(20),
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(22),
                   border: Border.all(
                     color: isDark
                         ? const Color(0xFF1C1C1E)
                         : const Color(0xFFF8F8F8),
                   ),
                 ),
-                alignment: Alignment.center,
-                child: Text(
-                  'AD',
-                  style: ZType.headingMedium.copyWith(color: colors.accent),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: colors.accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    'AD',
+                    style: ZType.headingMedium.copyWith(
+                      fontSize: 17,
+                      color: colors.accent,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Aman Dev',
-                    style: ZType.headingMedium.copyWith(color: colors.text),
-                  ),
-                  const SizedBox(height: 6),
-                  _CurrencyRow(
-                    currency: selectedCurrency,
-                    onChange: (newCurr) {
-                      if (newCurr != null) {
-                        ref.read(prefsProvider).setString('currency', newCurr);
-                      }
-                    },
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.accent.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Premium Plan',
-                      style: ZType.caption.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: colors.accent,
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Aman Dev',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ZType.headingMedium.copyWith(
+                        fontSize: 18,
+                        letterSpacing: -0.6,
+                        color: colors.text,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _CurrencyPill(
+                          currency: selectedCurrency,
+                          colors: colors,
+                          isDark: isDark,
+                          onChange: (newCurr) {
+                            if (newCurr != null) {
+                              ref
+                                  .read(currencyCodeProvider.notifier)
+                                  .set(newCurr);
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          height: 26,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: colors.accent.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                          child: Text(
+                            'Premium Plan',
+                            style: ZType.caption.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.1,
+                              color: colors.accent,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -158,70 +185,94 @@ class _AppearanceCard extends ConsumerWidget {
   final ZenColors colors;
   final bool isDark;
 
-  static const List<(ThemeMode, String, IconData)> _options = [
-    (ThemeMode.system, 'System', Icons.phone_iphone),
-    (ThemeMode.light, 'Light', Icons.light_mode_outlined),
-    (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
+  static const List<(ThemeMode, String, AppIconName)> _options = [
+    (ThemeMode.system, 'System', AppIconName.device),
+    (ThemeMode.light, 'Light', AppIconName.sun),
+    (ThemeMode.dark, 'Dark', AppIconName.moon),
   ];
+
+  static const Color _rimLight = Color(0x14111111);
+  static const Color _rimDark = Color(0x29FFFFFF);
+  static const Color _fillLight = Color(0x0A111111);
+  static const Color _fillDark = Color(0x14FFFFFF);
+  static const Color _activeLight = Color(0x24111111);
+  static const Color _activeDark = Color(0x38FFFFFF);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
 
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          for (final option in _options)
-            Expanded(
-              child: _pill(
-                label: option.$2,
-                icon: option.$3,
-                selected: mode == option.$1,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  ref.read(themeModeProvider.notifier).set(option.$1);
-                },
-              ),
+    return Row(
+      children: [
+        for (var i = 0; i < _options.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: _pill(
+              label: _options[i].$2,
+              icon: _options[i].$3,
+              selected: mode == _options[i].$1,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                ref.read(themeModeProvider.notifier).set(_options[i].$1);
+              },
             ),
+          ),
         ],
-      ),
+      ],
     );
   }
 
+  /// Same glass pill as the Home filter buttons.
   Widget _pill({
     required String label,
-    required IconData icon,
+    required AppIconName icon,
     required bool selected,
     required VoidCallback onTap,
   }) {
-    final foreground = selected ? colors.bg : colors.textSecondary;
+    final rim = isDark ? _rimDark : _rimLight;
+    final fill = isDark ? _fillDark : _fillLight;
+    final active = isDark ? _activeDark : _activeLight;
+    final foreground = selected ? colors.text : colors.textSecondary;
+    const radius = BorderRadius.all(Radius.circular(100));
+
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-        height: 44,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        alignment: Alignment.center,
+      child: Container(
+        height: 40,
         decoration: BoxDecoration(
-          color: selected ? colors.text : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
+          color: fill,
+          borderRadius: radius,
+          border: Border.all(color: rim, width: 0.5),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Stack(
           children: [
-            Icon(icon, size: 15, color: foreground),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: ZType.bodySmall.copyWith(
-                fontWeight: FontWeight.w500,
-                color: foreground,
+            if (selected)
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: active,
+                    borderRadius: radius,
+                  ),
+                ),
+              ),
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIcon(
+                    name: icon,
+                    size: 15,
+                    color: foreground,
+                    strokeWidth: selected ? 1.4 : 1.1,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style:
+                        (selected ? ZType.filterActive : ZType.filterInactive)
+                            .copyWith(color: foreground),
+                  ),
+                ],
               ),
             ),
           ],
@@ -231,50 +282,63 @@ class _AppearanceCard extends ConsumerWidget {
   }
 }
 
-class _CurrencyRow extends StatelessWidget {
-  const _CurrencyRow({required this.currency, required this.onChange});
+/// Small currency pill. Tapping it opens a short menu.
+class _CurrencyPill extends StatelessWidget {
+  const _CurrencyPill({
+    required this.currency,
+    required this.colors,
+    required this.isDark,
+    required this.onChange,
+  });
 
   final String currency;
+  final ZenColors colors;
+  final bool isDark;
   final void Function(String?) onChange;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colors = isDark ? ZenTheme.dark : ZenTheme.light;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF5F5F7),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: colors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            currency,
-            style: ZType.body.copyWith(
-              fontWeight: FontWeight.w500,
-              color: colors.text,
-            ),
+    return PopupMenuButton<String>(
+      tooltip: 'Change currency',
+      padding: EdgeInsets.zero,
+      position: PopupMenuPosition.under,
+      onSelected: onChange,
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'INR', child: Text('INR')),
+        PopupMenuItem(value: 'USD', child: Text('USD')),
+        PopupMenuItem(value: 'EUR', child: Text('EUR')),
+      ],
+      child: Container(
+        height: 26,
+        padding: const EdgeInsets.only(left: 10, right: 6),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0x14FFFFFF) : const Color(0x0A111111),
+          borderRadius: BorderRadius.circular(100),
+          border: Border.all(
+            color: isDark ? const Color(0x29FFFFFF) : const Color(0x14111111),
+            width: 0.5,
           ),
-          const SizedBox(width: 6),
-          PopupMenuButton<String>(
-            icon: Icon(
-              Icons.arrow_drop_down,
-              size: 16,
-              color: colors.textTertiary,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              currency,
+              style: ZType.caption.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.1,
+                color: colors.text,
+              ),
             ),
-            onSelected: (String? newCurr) {
-              onChange(newCurr);
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(value: 'INR', child: const Text('INR')),
-              PopupMenuItem(value: 'USD', child: const Text('USD')),
-              PopupMenuItem(value: 'EUR', child: const Text('EUR')),
-            ],
-          ),
-        ],
+            const SizedBox(width: 3),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 14,
+              color: colors.textSecondary,
+            ),
+          ],
+        ),
       ),
     );
   }

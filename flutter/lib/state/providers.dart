@@ -19,9 +19,34 @@ final prefsProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError('prefsProvider must be overridden in main()');
 });
 
-/// Currency symbol picked by the user, saved in prefs under 'currency'.
+/// Symbols used for the currency codes the Profile menu offers.
+const Map<String, String> kCurrencySymbols = {
+  'INR': 'Rs',
+  'USD': r'$',
+  'EUR': '€',
+};
+
+/// Currency code picked in Profile, saved in prefs under 'currency'.
+class CurrencyCodeNotifier extends Notifier<String> {
+  static const _key = 'currency';
+
+  @override
+  String build() => ref.watch(prefsProvider).getString(_key) ?? 'INR';
+
+  void set(String code) {
+    state = code;
+    ref.read(prefsProvider).setString(_key, code);
+  }
+}
+
+final currencyCodeProvider = NotifierProvider<CurrencyCodeNotifier, String>(
+  CurrencyCodeNotifier.new,
+);
+
+/// Currency symbol that matches [currencyCodeProvider].
 final currencySymbolProvider = Provider<String>((ref) {
-  return ref.watch(prefsProvider).getString('currency') ?? 'Rs';
+  final code = ref.watch(currencyCodeProvider);
+  return kCurrencySymbols[code] ?? 'Rs';
 });
 
 final databaseProvider = FutureProvider<Database>((ref) async {

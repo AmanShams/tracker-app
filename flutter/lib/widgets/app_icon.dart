@@ -1,10 +1,25 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/theme/tokens.dart';
 
 /// Port of `components/ui/app-icon.tsx` (viewBox 16, same path data).
 /// Stroke math matches the old code: `sw = strokeWidth * 16 / size`.
-enum AppIconName { home, tag, history, chart, user, plus, close, filter, check }
+enum AppIconName {
+  home,
+  tag,
+  history,
+  chart,
+  user,
+  plus,
+  close,
+  filter,
+  check,
+  sun,
+  moon,
+  device,
+}
 
 const Set<AppIconName> _solidNames = {
   AppIconName.home,
@@ -132,7 +147,11 @@ class _AppIconPainter extends CustomPainter {
           canvas.drawRect(const Rect.fromLTRB(10.5, 2.5, 13, 13), fill);
         } else {
           canvas
-            ..drawLine(const Offset(2.5, 13.5), const Offset(13.5, 13.5), stroke)
+            ..drawLine(
+              const Offset(2.5, 13.5),
+              const Offset(13.5, 13.5),
+              stroke,
+            )
             ..drawLine(const Offset(4.25, 12), const Offset(4.25, 8.5), stroke)
             ..drawLine(const Offset(8, 12), const Offset(8, 5.5), stroke)
             ..drawLine(const Offset(11.75, 12), const Offset(11.75, 3), stroke);
@@ -178,7 +197,12 @@ class _AppIconPainter extends CustomPainter {
           canvas.drawPath(
             Path()
               ..moveTo(2.25, 8)
-              ..arcToPoint(const Offset(8, 2.25), radius: const Radius.circular(5.75), largeArc: true, clockwise: false)
+              ..arcToPoint(
+                const Offset(8, 2.25),
+                radius: const Radius.circular(5.75),
+                largeArc: true,
+                clockwise: false,
+              )
               ..cubicTo(6.4, 2.25, 4.9, 2.9, 3.75, 4)
               ..lineTo(2.25, 5.5),
             stroke,
@@ -206,8 +230,16 @@ class _AppIconPainter extends CustomPainter {
           ..drawLine(const Offset(2.75, 8), const Offset(13.25, 8), stroke);
       case AppIconName.close:
         canvas
-          ..drawLine(const Offset(4.25, 4.25), const Offset(11.75, 11.75), stroke)
-          ..drawLine(const Offset(11.75, 4.25), const Offset(4.25, 11.75), stroke);
+          ..drawLine(
+            const Offset(4.25, 4.25),
+            const Offset(11.75, 11.75),
+            stroke,
+          )
+          ..drawLine(
+            const Offset(11.75, 4.25),
+            const Offset(4.25, 11.75),
+            stroke,
+          );
       case AppIconName.filter:
         canvas.drawPath(
           Path()
@@ -228,18 +260,61 @@ class _AppIconPainter extends CustomPainter {
             ..lineTo(12.75, 4.5),
           stroke,
         );
+      case AppIconName.sun:
+        canvas.drawCircle(const Offset(8, 8), 3, stroke);
+        for (var i = 0; i < 8; i++) {
+          final angle = i * math.pi / 4;
+          final cos = math.cos(angle);
+          final sin = math.sin(angle);
+          canvas.drawLine(
+            Offset(8 + 5.1 * cos, 8 + 5.1 * sin),
+            Offset(8 + 6.9 * cos, 8 + 6.9 * sin),
+            stroke,
+          );
+        }
+      case AppIconName.moon:
+        // Crescent = big disc minus a smaller offset disc.
+        canvas.drawPath(
+          Path.combine(
+            PathOperation.difference,
+            Path()..addOval(
+              Rect.fromCircle(center: const Offset(8.4, 8), radius: 5.9),
+            ),
+            Path()..addOval(
+              Rect.fromCircle(center: const Offset(5.4, 6.1), radius: 5.3),
+            ),
+          ),
+          fill,
+        );
+      case AppIconName.device:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(4.6, 1.8, 6.8, 12.4),
+            const Radius.circular(1.8),
+          ),
+          stroke,
+        );
+        canvas.drawLine(const Offset(7, 12), const Offset(9, 12), stroke);
     }
   }
 
   @override
   bool shouldRepaint(_AppIconPainter old) =>
-      old.name != name || old.color != color || old.strokeWidth != strokeWidth || old.filled != filled;
+      old.name != name ||
+      old.color != color ||
+      old.strokeWidth != strokeWidth ||
+      old.filled != filled;
 }
 
 /// Placeholder for the brand logos (the old app used @thesvg). The exact SVGs
 /// are on the pending list; these glyphs keep the colors and the layout right.
 class BrandGlyph extends StatelessWidget {
-  const BrandGlyph({super.key, required this.name, this.size = 20, required this.color});
+  const BrandGlyph({
+    super.key,
+    required this.name,
+    this.size = 20,
+    required this.color,
+  });
 
   final String name;
   final double size;
@@ -274,7 +349,8 @@ Color glassRim(bool isDark) =>
 Color glassFill(bool isDark) =>
     isDark ? const Color(0x1FFFFFFF) : const Color(0x14111111);
 
-Color softSurface(bool isDark) => isDark ? const Color(0xFF232326) : const Color(0xFFF7F7FA);
+Color softSurface(bool isDark) =>
+    isDark ? const Color(0xFF232326) : const Color(0xFFF7F7FA);
 
 Color softBorder(bool isDark) =>
     isDark ? const Color(0x0DFFFFFF) : const Color(0x0A111111);

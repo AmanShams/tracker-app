@@ -57,7 +57,7 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 |---|---|---|---|
 | H1 | Balance card | **NOW** | `Rs :` label, big integer part, small decimals, red when negative. Skeleton while loading. |
 | H2 | Balance breakdown, expandable | **NOW** | Tap card to expand (ease animation). Shows pending expense and income rows with per-row amounts and totals, a SCHEDULED section (income green with `+`, expense red with `-`), "All settled — no pending or scheduled transactions" empty text, and an "If settled" projected total. |
-| H3 | Money In / Money Out cards | **NOW** | Two cards with title, amount, 30-day delta, and a tapered sparkline (smooth curve, gradient fill). |
+| H3 | Income / Expense cards (current month) | **NOW** | Two small cards. Each shows the **current calendar month** total for that type, not an all-time total: title (`Income` / `Expense`), month total with the currency symbol, a `Mon · ±N%` change against last month, and a tapered sparkline of the month (smooth curve, gradient fill). Old label was the generic `Money In` / `Money Out`. |
 | H4 | Filter pills | **NOW** | `All` / `Expense` / `Income`. Active pill has a filled glass background. |
 | H5 | Category filter dropdown | **NOW** | Glass panel anchored under the filter icon. Lists all category names with icon and color. Tap toggles hidden (strike-through + dim). "Show all" resets. Icon shows active state. |
 | H6 | Transaction list | **NOW** | Grouped by date with a date header. Each row: category icon, name, category name, time, amount, pending/scheduled dot, cancelled badge, running balance. |

@@ -3,6 +3,102 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+/// Small standing bar chart. Used for the last 6 months of income and expense.
+class MiniBars extends StatelessWidget {
+  const MiniBars({
+    super.key,
+    required this.values,
+    required this.color,
+    this.width = 52,
+    this.height = 40,
+    this.barWidth = 4,
+    this.gap = 3,
+  });
+
+  final List<double> values;
+  final Color color;
+  final double width;
+  final double height;
+  final double barWidth;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _BarsPainter(
+          values: values,
+          color: color,
+          barWidth: barWidth,
+          gap: gap,
+        ),
+      ),
+    );
+  }
+}
+
+class _BarsPainter extends CustomPainter {
+  _BarsPainter({
+    required this.values,
+    required this.color,
+    required this.barWidth,
+    required this.gap,
+  });
+
+  final List<double> values;
+  final Color color;
+  final double barWidth;
+  final double gap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+
+    final max = values.reduce(math.max);
+    final scale = max <= 0 ? 0.0 : max;
+    final count = values.length;
+    final totalWidth = count * barWidth + (count - 1) * gap;
+    final left = math.max(0.0, (size.width - totalWidth) / 2);
+    final radius = Radius.circular(barWidth / 2);
+
+    for (var i = 0; i < count; i++) {
+      final value = values[i];
+      final ratio = scale == 0 ? 0.0 : value / scale;
+      // Keep a small stub so an empty month still shows a mark.
+      final barHeight = scale == 0
+          ? 2.0
+          : math.max(2.0, ratio * (size.height - 2));
+      final x = left + i * (barWidth + gap);
+      final paint = Paint()
+        ..color = color.withValues(alpha: i == count - 1 ? 0.95 : 0.55);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, size.height - barHeight, barWidth, barHeight),
+          radius,
+        ),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarsPainter old) =>
+      old.color != color ||
+      old.barWidth != barWidth ||
+      old.gap != gap ||
+      !_sameValues(old.values, values);
+
+  static bool _sameValues(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
 /// Port of the old `MiniSparkline` (SVG): Catmull-Rom smoothed line, tapered
 /// ribbon and a vertical gradient area fill.
 class Sparkline extends StatelessWidget {
@@ -25,14 +121,22 @@ class Sparkline extends StatelessWidget {
       width: width,
       height: height,
       child: CustomPaint(
-        painter: _SparklinePainter(values: values, color: color, height: height),
+        painter: _SparklinePainter(
+          values: values,
+          color: color,
+          height: height,
+        ),
       ),
     );
   }
 }
 
 class _SparklinePainter extends CustomPainter {
-  _SparklinePainter({required this.values, required this.color, required this.height});
+  _SparklinePainter({
+    required this.values,
+    required this.color,
+    required this.height,
+  });
 
   final List<double> values;
   final Color color;
@@ -51,7 +155,11 @@ class _SparklinePainter extends CustomPainter {
       for (var i = 0; i < values.length; i++)
         Offset(
           i * stepX,
-          i == 0 ? size.height - 1 : size.height - ((values[i] - min) / range) * (size.height - 8) - 4,
+          i == 0
+              ? size.height - 1
+              : size.height -
+                    ((values[i] - min) / range) * (size.height - 8) -
+                    4,
         ),
     ];
 
@@ -69,8 +177,16 @@ class _SparklinePainter extends CustomPainter {
         final t3 = t2 * t;
         points.add(
           Offset(
-            0.5 * (2 * p1.dx + (-p0.dx + p2.dx) * t + (2 * p0.dx - 5 * p1.dx + 4 * p2.dx - p3.dx) * t2 + (-p0.dx + 3 * p1.dx - 3 * p2.dx + p3.dx) * t3),
-            0.5 * (2 * p1.dy + (-p0.dy + p2.dy) * t + (2 * p0.dy - 5 * p1.dy + 4 * p2.dy - p3.dy) * t2 + (-p0.dy + 3 * p1.dy - 3 * p2.dy + p3.dy) * t3),
+            0.5 *
+                (2 * p1.dx +
+                    (-p0.dx + p2.dx) * t +
+                    (2 * p0.dx - 5 * p1.dx + 4 * p2.dx - p3.dx) * t2 +
+                    (-p0.dx + 3 * p1.dx - 3 * p2.dx + p3.dx) * t3),
+            0.5 *
+                (2 * p1.dy +
+                    (-p0.dy + p2.dy) * t +
+                    (2 * p0.dy - 5 * p1.dy + 4 * p2.dy - p3.dy) * t2 +
+                    (-p0.dy + 3 * p1.dy - 3 * p2.dy + p3.dy) * t3),
           ),
         );
       }
@@ -90,11 +206,10 @@ class _SparklinePainter extends CustomPainter {
     canvas.drawPath(
       area,
       Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(0, 0),
-          Offset(0, size.height),
-          [color.withValues(alpha: 0.16), color.withValues(alpha: 0)],
-        ),
+        ..shader = ui.Gradient.linear(Offset(0, 0), Offset(0, size.height), [
+          color.withValues(alpha: 0.16),
+          color.withValues(alpha: 0),
+        ]),
     );
 
     // Tapered ribbon: needle thin at both ends, thick in the middle.
@@ -130,7 +245,9 @@ class _SparklinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SparklinePainter old) =>
-      old.color != color || old.height != height || !_sameValues(old.values, values);
+      old.color != color ||
+      old.height != height ||
+      !_sameValues(old.values, values);
 
   static bool _sameValues(List<double> a, List<double> b) {
     if (a.length != b.length) return false;

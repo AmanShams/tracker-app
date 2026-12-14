@@ -29,6 +29,8 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
     // Narrow watches: summary for the headline, raw list for the breakdown.
     final summary = ref.watch(balanceSummaryProvider);
     final money = ref.watch(moneyStatsProvider);
+    final symbol = ref.watch(currencySymbolProvider);
+    final monthLabel = _monthLabel(DateTime.now());
 
     final loaded = summary != null;
     final balance = summary?.totalBalance ?? 0;
@@ -37,28 +39,40 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
 
     final pendingTxs = loaded
         ? (ref.watch(transactionsProvider).value ?? const <Transaction>[])
-            .where((tx) => tx.status == TransactionStatus.pending)
-            .toList()
+              .where((tx) => tx.status == TransactionStatus.pending)
+              .toList()
         : const <Transaction>[];
     final scheduledTxs = loaded
         ? (ref.watch(transactionsProvider).value ?? const <Transaction>[])
-            .where((tx) => tx.status == TransactionStatus.scheduled)
-            .toList()
+              .where((tx) => tx.status == TransactionStatus.scheduled)
+              .toList()
         : const <Transaction>[];
 
     final pendingIncomeTxs = pendingTxs.where((tx) => tx.isIncome).toList();
     final pendingExpenseTxs = pendingTxs.where((tx) => !tx.isIncome).toList();
     final scheduledIncomeTxs = scheduledTxs.where((tx) => tx.isIncome).toList();
-    final scheduledExpenseTxs = scheduledTxs.where((tx) => !tx.isIncome).toList();
-    final scheduledIn = scheduledIncomeTxs.fold(0.0, (sum, tx) => sum + tx.amount);
-    final scheduledOut = scheduledExpenseTxs.fold(0.0, (sum, tx) => sum + tx.amount);
+    final scheduledExpenseTxs = scheduledTxs
+        .where((tx) => !tx.isIncome)
+        .toList();
+    final scheduledIn = scheduledIncomeTxs.fold(
+      0.0,
+      (sum, tx) => sum + tx.amount,
+    );
+    final scheduledOut = scheduledExpenseTxs.fold(
+      0.0,
+      (sum, tx) => sum + tx.amount,
+    );
 
     final balanceStr = balance.abs().toStringAsFixed(2);
     final dotIdx = balanceStr.indexOf('.');
     final hasDot = dotIdx > 0;
 
-    final innerCard = isDark ? const Color(0xFF232326) : const Color(0xFFF7F7FA);
-    final innerBorder = isDark ? const Color(0x0DFFFFFF) : const Color(0x0A111111);
+    final innerCard = isDark
+        ? const Color(0xFF232326)
+        : const Color(0xFFF7F7FA);
+    final innerBorder = isDark
+        ? const Color(0x0DFFFFFF)
+        : const Color(0x0A111111);
 
     return Column(
       key: const ValueKey('balance-card'),
@@ -67,86 +81,128 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
           behavior: HitTestBehavior.opaque,
           onTap: loaded ? () => setState(() => _expanded = !_expanded) : null,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Total Balance',
-                style: ZType.balanceCardLabel.copyWith(color: colors.textSecondary),
-                textAlign: TextAlign.center,
-              ),
-              // Always show the balance amount row (Rs 0.00 when not loaded).
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('Rs :', style: ZType.balanceCurrency.copyWith(color: colors.textSecondary)),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${balance < 0 ? '-' : ''}${hasDot ? grouped(int.parse(balanceStr.substring(0, dotIdx))) : '0'}',
-                    style: ZType.balanceInteger.copyWith(color: colors.text),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Total Balance',
+                          style: ZType.balanceCardLabel.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        // Always show the balance amount row (Rs 0.00 when not loaded).
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              'Rs :',
+                              style: ZType.balanceCurrency.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${balance < 0 ? '-' : ''}${hasDot ? grouped(int.parse(balanceStr.substring(0, dotIdx))) : '0'}',
+                              style: ZType.balanceInteger.copyWith(
+                                color: colors.text,
+                              ),
+                            ),
+                            Text(
+                              '.${hasDot ? balanceStr.substring(dotIdx + 1) : '00'}',
+                              style: ZType.balanceDecimal.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (loaded &&
+                            (pendingOut > 0 ||
+                                pendingIn > 0 ||
+                                scheduledIn > 0 ||
+                                scheduledOut > 0))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Wrap(
+                              spacing: 16,
+                              runSpacing: 4,
+                              alignment: WrapAlignment.start,
+                              children: [
+                                if (pendingOut > 0)
+                                  _chip(
+                                    Icons.arrow_upward,
+                                    'Rs ${grouped(pendingOut)}',
+                                    colors.red,
+                                  ),
+                                if (pendingIn > 0)
+                                  _chip(
+                                    Icons.arrow_downward,
+                                    'Rs ${grouped(pendingIn)}',
+                                    colors.green,
+                                  ),
+                                if (scheduledOut > 0)
+                                  _chip(
+                                    Icons.schedule,
+                                    'Rs ${grouped(scheduledOut)}',
+                                    colors.red,
+                                  ),
+                                if (scheduledIn > 0)
+                                  _chip(
+                                    Icons.schedule,
+                                    'Rs ${grouped(scheduledIn)}',
+                                    colors.green,
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    '.${hasDot ? balanceStr.substring(dotIdx + 1) : '00'}',
-                    style: ZType.balanceDecimal.copyWith(color: colors.textSecondary),
+                  const SizedBox(width: 12),
+                  _MonthGraphs(
+                    income: money.incomeMonths,
+                    expense: money.expenseMonths,
+                    colors: colors,
                   ),
                 ],
               ),
-              if (loaded && (pendingOut > 0 || pendingIn > 0 || scheduledIn > 0 || scheduledOut > 0))
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Wrap(
-                    spacing: 16,
-                    runSpacing: 4,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      if (pendingOut > 0)
-                        _chip(Icons.arrow_upward, 'Rs ${grouped(pendingOut)}', colors.red),
-                      if (pendingIn > 0)
-                        _chip(Icons.arrow_downward, 'Rs ${grouped(pendingIn)}', colors.green),
-                      if (scheduledOut > 0)
-                        _chip(Icons.schedule, 'Rs ${grouped(scheduledOut)}', colors.red),
-                      if (scheduledIn > 0)
-                        _chip(Icons.schedule, 'Rs ${grouped(scheduledIn)}', colors.green),
-                    ],
-                  ),
-                ),
               Padding(
                 padding: const EdgeInsets.only(top: 16),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final cardWidth = (constraints.maxWidth - 10) / 2;
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: _MoneyCard(
-                            title: 'Money In',
-                            value: groupedIndian(money.moneyIn),
-                            delta: '+${groupedIndian(money.inMonth)}',
-                            accent: colors.green,
-                            series: money.inSeries,
-                            sparkWidth: cardWidth * 0.35,
-                            background: innerCard,
-                            border: innerBorder,
-                            colors: colors,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _MoneyCard(
-                            title: 'Money Out',
-                            value: groupedIndian(money.moneyOut),
-                            delta: '-${groupedIndian(money.outMonth)}',
-                            accent: colors.red,
-                            series: money.outSeries,
-                            sparkWidth: cardWidth * 0.35,
-                            background: innerCard,
-                            border: innerBorder,
-                            colors: colors,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _MoneyCard(
+                        title: 'Income',
+                        value: '$symbol ${groupedIndian(money.income)}',
+                        delta: '$monthLabel · ${money.incomeDelta}',
+                        accent: colors.green,
+                        bars: money.incomeMonths,
+                        background: innerCard,
+                        border: innerBorder,
+                        colors: colors,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _MoneyCard(
+                        title: 'Expense',
+                        value: '$symbol ${groupedIndian(money.expense)}',
+                        delta: '$monthLabel · ${money.expenseDelta}',
+                        accent: colors.red,
+                        bars: money.expenseMonths,
+                        background: innerCard,
+                        border: innerBorder,
+                        colors: colors,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -162,7 +218,9 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.only(top: 6),
               decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: colors.separator, width: 0.5)),
+                border: Border(
+                  top: BorderSide(color: colors.separator, width: 0.5),
+                ),
               ),
               child: _Breakdown(
                 colors: colors,
@@ -172,7 +230,10 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                 scheduledExpenseTxs: scheduledExpenseTxs,
                 pendingIncome: pendingIn,
                 pendingExpenses: pendingOut,
-                projected: (summary?.projectedIfSettled ?? 0) + scheduledIn - scheduledOut,
+                projected:
+                    (summary?.projectedIfSettled ?? 0) +
+                    scheduledIn -
+                    scheduledOut,
               ),
             ),
           ),
@@ -201,14 +262,82 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
   }
 }
 
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _monthLabel(DateTime date) => _monthNames[date.month - 1];
+
+/// Two 6-month bar charts side by side in the free space of the total row.
+class _MonthGraphs extends StatelessWidget {
+  const _MonthGraphs({
+    required this.income,
+    required this.expense,
+    required this.colors,
+  });
+
+  final List<double> income;
+  final List<double> expense;
+  final ZenColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          _graph(income, colors.green, 'In'),
+          const SizedBox(width: 10),
+          _graph(expense, colors.red, 'Out'),
+        ],
+      ),
+    );
+  }
+
+  Widget _graph(List<double> values, Color color, String label) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        MiniBars(
+          values: values,
+          color: color,
+          width: 34,
+          height: 34,
+          barWidth: 3.5,
+          gap: 2.5,
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: ZType.caption.copyWith(
+            fontSize: 9,
+            height: 1.1,
+            color: colors.textTertiary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _MoneyCard extends StatelessWidget {
   const _MoneyCard({
     required this.title,
     required this.value,
     required this.delta,
     required this.accent,
-    required this.series,
-    required this.sparkWidth,
+    required this.bars,
     required this.background,
     required this.border,
     required this.colors,
@@ -218,8 +347,7 @@ class _MoneyCard extends StatelessWidget {
   final String value;
   final String delta;
   final Color accent;
-  final List<double> series;
-  final double sparkWidth;
+  final List<double> bars;
   final Color background;
   final Color border;
   final ZenColors colors;
@@ -233,27 +361,45 @@ class _MoneyCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: border, width: 0.5),
       ),
-      child: Stack(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: ZType.moneyTitle.copyWith(color: colors.textSecondary)),
-              const SizedBox(height: 10),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(value, style: ZType.moneyValue.copyWith(color: colors.text)),
-              ),
-              const SizedBox(height: 2),
-              Text(delta, style: ZType.moneyDelta.copyWith(color: accent), maxLines: 1),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: ZType.moneyTitle.copyWith(color: colors.textSecondary),
+                ),
+                const SizedBox(height: 10),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    style: ZType.moneyValue.copyWith(color: colors.text),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  delta,
+                  style: ZType.moneyDelta.copyWith(color: accent),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
-          Positioned(
-            right: -14,
-            bottom: 2,
-            child: IgnorePointer(
-              child: Sparkline(values: series, color: accent, width: sparkWidth),
+          const SizedBox(width: 6),
+          IgnorePointer(
+            child: MiniBars(
+              values: bars,
+              color: accent,
+              width: 42,
+              height: 40,
+              barWidth: 4,
+              gap: 3,
             ),
           ),
         ],
@@ -301,26 +447,41 @@ class _Breakdown extends StatelessWidget {
               opacity: 0.7,
               child: Text(
                 'All settled — no pending or scheduled transactions',
-                style: ZType.caption.copyWith(fontSize: 11, color: colors.textTertiary, height: 1.3),
+                style: ZType.caption.copyWith(
+                  fontSize: 11,
+                  color: colors.textTertiary,
+                  height: 1.3,
+                ),
                 textAlign: TextAlign.center,
               ),
             ),
           ),
         for (var i = 0; i < pendingIncomeTxs.length; i++)
-          _txRow(context, pendingIncomeTxs[i],
-              first: i == 0, amountColor: colors.textSecondary, prefix: ''),
+          _txRow(
+            context,
+            pendingIncomeTxs[i],
+            first: i == 0,
+            amountColor: colors.textSecondary,
+            prefix: '',
+          ),
         if (pendingIncomeTxs.isNotEmpty) ...[
           _border(),
           _total('+Rs ${grouped(pendingIncome)}', colors.green),
         ],
         for (var i = 0; i < pendingExpenseTxs.length; i++)
-          _txRow(context, pendingExpenseTxs[i],
-              first: i == 0, amountColor: colors.textSecondary, prefix: ''),
+          _txRow(
+            context,
+            pendingExpenseTxs[i],
+            first: i == 0,
+            amountColor: colors.textSecondary,
+            prefix: '',
+          ),
         if (pendingExpenseTxs.isNotEmpty) ...[
           _border(),
           _total('-Rs ${grouped(pendingExpenses)}', colors.red),
         ],
-        if (scheduledIncomeTxs.isNotEmpty || scheduledExpenseTxs.isNotEmpty) ...[
+        if (scheduledIncomeTxs.isNotEmpty ||
+            scheduledExpenseTxs.isNotEmpty) ...[
           const SizedBox(height: 10),
           Text(
             'SCHEDULED',
@@ -332,7 +493,8 @@ class _Breakdown extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          for (final tx in scheduledIncomeTxs) _txRow(context, tx, amountColor: colors.green, prefix: '+'),
+          for (final tx in scheduledIncomeTxs)
+            _txRow(context, tx, amountColor: colors.green, prefix: '+'),
           if (scheduledIncomeTxs.isNotEmpty) ...[
             _border(),
             _total(
@@ -342,7 +504,8 @@ class _Breakdown extends StatelessWidget {
           ],
           if (scheduledIncomeTxs.isNotEmpty && scheduledExpenseTxs.isNotEmpty)
             const SizedBox(height: 6),
-          for (final tx in scheduledExpenseTxs) _txRow(context, tx, amountColor: colors.textSecondary, prefix: ''),
+          for (final tx in scheduledExpenseTxs)
+            _txRow(context, tx, amountColor: colors.textSecondary, prefix: ''),
           if (scheduledExpenseTxs.isNotEmpty) ...[
             _border(),
             _total(
@@ -352,16 +515,28 @@ class _Breakdown extends StatelessWidget {
           ],
         ],
         if (!_isEmpty) ...[
-          Container(height: 0.5, color: colors.separator, margin: const EdgeInsets.only(top: 4, bottom: 3)),
+          Container(
+            height: 0.5,
+            color: colors.separator,
+            margin: const EdgeInsets.only(top: 4, bottom: 3),
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Text('If settled', style: ZType.caption.copyWith(fontSize: 11, color: colors.textTertiary)),
+                Text(
+                  'If settled',
+                  style: ZType.caption.copyWith(
+                    fontSize: 11,
+                    color: colors.textTertiary,
+                  ),
+                ),
                 const SizedBox(width: 6),
-                Text('Rs ${grouped(projected)}',
-                    style: ZType.breakdownTotal.copyWith(color: colors.text)),
+                Text(
+                  'Rs ${grouped(projected)}',
+                  style: ZType.breakdownTotal.copyWith(color: colors.text),
+                ),
               ],
             ),
           ),
@@ -370,15 +545,21 @@ class _Breakdown extends StatelessWidget {
     );
   }
 
-  Widget _border() => Container(height: 0.5, color: colors.separator, margin: const EdgeInsets.symmetric(vertical: 3));
+  Widget _border() => Container(
+    height: 0.5,
+    color: colors.separator,
+    margin: const EdgeInsets.symmetric(vertical: 3),
+  );
 
   Widget _total(String label, Color color) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [Text(label, style: ZType.breakdownTotal.copyWith(color: color))],
-        ),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Text(label, style: ZType.breakdownTotal.copyWith(color: color)),
+      ],
+    ),
+  );
 
   Widget _txRow(
     BuildContext context,
@@ -388,22 +569,41 @@ class _Breakdown extends StatelessWidget {
     required String prefix,
   }) {
     return Padding(
-      padding: EdgeInsets.only(top: first ? 4 : 0, bottom: 3, left: 4, right: 0),
+      padding: EdgeInsets.only(
+        top: first ? 4 : 0,
+        bottom: 3,
+        left: 4,
+        right: 0,
+      ),
       child: Row(
         children: [
           scheduledPrefix(tx, prefix, colors) ??
-              Container(width: 6, height: 6, margin: const EdgeInsets.only(right: 5), decoration: BoxDecoration(color: hexColor(tx.categoryColor), shape: BoxShape.circle)),
+              Container(
+                width: 6,
+                height: 6,
+                margin: const EdgeInsets.only(right: 5),
+                decoration: BoxDecoration(
+                  color: hexColor(tx.categoryColor),
+                  shape: BoxShape.circle,
+                ),
+              ),
           Expanded(
             child: Text(
               tx.name,
-              style: ZType.breakdownName.copyWith(color: colors.text, height: 1.3),
+              style: ZType.breakdownName.copyWith(
+                color: colors.text,
+                height: 1.3,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           Text(
             '$prefix Rs ${grouped(tx.amount)}',
-            style: ZType.breakdownAmount.copyWith(color: amountColor, height: 1.3),
+            style: ZType.breakdownAmount.copyWith(
+              color: amountColor,
+              height: 1.3,
+            ),
           ),
         ],
       ),
@@ -416,6 +616,10 @@ Widget? scheduledPrefix(Transaction tx, String prefix, ZenColors colors) {
   if (prefix.isEmpty) return null;
   return Padding(
     padding: const EdgeInsets.only(right: 2),
-    child: CategoryIcon(name: tx.categoryIcon, size: 11, color: hexColor(tx.categoryColor)),
+    child: CategoryIcon(
+      name: tx.categoryIcon,
+      size: 11,
+      color: hexColor(tx.categoryColor),
+    ),
   );
 }
