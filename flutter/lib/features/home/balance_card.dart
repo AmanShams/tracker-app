@@ -97,31 +97,35 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                           ),
                         ),
                         // Always show the balance amount row (Rs 0.00 when not loaded).
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.start,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(
-                              'Rs :',
-                              style: ZType.balanceCurrency.copyWith(
-                                color: colors.textSecondary,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                'Rs :',
+                                style: ZType.balanceCurrency.copyWith(
+                                  color: colors.textSecondary,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${balance < 0 ? '-' : ''}${hasDot ? grouped(int.parse(balanceStr.substring(0, dotIdx))) : '0'}',
-                              style: ZType.balanceInteger.copyWith(
-                                color: colors.text,
+                              const SizedBox(width: 4),
+                              Text(
+                                '${balance < 0 ? '-' : ''}${hasDot ? grouped(int.parse(balanceStr.substring(0, dotIdx))) : '0'}',
+                                style: ZType.balanceInteger.copyWith(
+                                  color: colors.text,
+                                ),
                               ),
-                            ),
-                            Text(
-                              '.${hasDot ? balanceStr.substring(dotIdx + 1) : '00'}',
-                              style: ZType.balanceDecimal.copyWith(
-                                color: colors.textSecondary,
+                              Text(
+                                '.${hasDot ? balanceStr.substring(dotIdx + 1) : '00'}',
+                                style: ZType.balanceDecimal.copyWith(
+                                  color: colors.textSecondary,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         if (loaded &&
                             (pendingOut > 0 ||
@@ -294,39 +298,21 @@ class _MonthGraphs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          _graph(income, colors.green, 'In'),
-          const SizedBox(width: 10),
-          _graph(expense, colors.red, 'Out'),
+          // Both lines share one box and one scale, so they run in parallel.
+          DualLineChart(
+            first: income,
+            second: expense,
+            firstColor: colors.green,
+            secondColor: colors.red,
+            width: 104,
+            height: 40,
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _graph(List<double> values, Color color, String label) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        MiniBars(
-          values: values,
-          color: color,
-          width: 34,
-          height: 34,
-          barWidth: 3.5,
-          gap: 2.5,
-        ),
-        const SizedBox(height: 3),
-        Text(
-          label,
-          style: ZType.caption.copyWith(
-            fontSize: 9,
-            height: 1.1,
-            color: colors.textTertiary,
-          ),
-        ),
-      ],
     );
   }
 }
