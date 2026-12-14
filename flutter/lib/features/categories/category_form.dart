@@ -13,9 +13,24 @@ import '../../widgets/category_icon.dart';
 import '../../widgets/glass_icon_button.dart';
 import '../../widgets/type_filter.dart';
 
+/// Swatches shown in the form. Each one is drawn as a diagonal gradient.
 const _presetColors = [
-  '#10B981', '#4c8ef8', '#faa615', '#6366F1', '#976aff',
-  '#15d8fa', '#7be0ad', '#ffd60a', '#c665fe',
+  '#10B981',
+  '#22C55E',
+  '#a3e635',
+  '#ffd60a',
+  '#faa615',
+  '#ff9f0a',
+  '#ff375f',
+  '#f43f5e',
+  '#c665fe',
+  '#976aff',
+  '#6366F1',
+  '#4c8ef8',
+  '#15d8fa',
+  '#2dd4bf',
+  '#64748B',
+  '#ff8fab',
 ];
 
 const _iconGap = 6.0;
@@ -84,7 +99,8 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       for (final cat in list) {
         if (cat.id == existing) original = cat;
       }
-      final base = original ??
+      final base =
+          original ??
           Category(
             id: existing,
             name: name,
@@ -93,16 +109,20 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
             type: _type,
             createdAt: '',
           );
-      await notifier.replaceCategory(base.copyWith(name: name, icon: _icon, color: _color, type: _type));
+      await notifier.replaceCategory(
+        base.copyWith(name: name, icon: _icon, color: _color, type: _type),
+      );
     } else {
-      await notifier.add(Category(
-        id: generateId('cat'),
-        name: name,
-        icon: _icon,
-        color: _color,
-        type: _type,
-        createdAt: shortStoredDate(DateTime.now()),
-      ));
+      await notifier.add(
+        Category(
+          id: generateId('cat'),
+          name: name,
+          icon: _icon,
+          color: _color,
+          type: _type,
+          createdAt: shortStoredDate(DateTime.now()),
+        ),
+      );
     }
 
     HapticFeedback.selectionClick();
@@ -137,7 +157,10 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                     child: Text(
                       isEdit ? 'Edit Category' : 'Create Category',
                       textAlign: TextAlign.center,
-                      style: ZType.headingMedium.copyWith(fontSize: 18, color: colors.text),
+                      style: ZType.headingMedium.copyWith(
+                        fontSize: 18,
+                        color: colors.text,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 40),
@@ -148,7 +171,10 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                 children: [
-                  TypeFilter(value: _type, onChange: (next) => setState(() => _type = next)),
+                  TypeFilter(
+                    value: _type,
+                    onChange: (next) => setState(() => _type = next),
+                  ),
                   const SizedBox(height: 22),
                   Container(
                     decoration: BoxDecoration(
@@ -177,7 +203,9 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                           fontWeight: FontWeight.w600,
                           color: colors.textSecondary,
                         ),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                        ),
                       ),
                     ),
                   ),
@@ -190,7 +218,13 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Icon', style: ZType.caption.copyWith(fontSize: 13, color: colors.textSecondary)),
+                        Text(
+                          'Icon',
+                          style: ZType.caption.copyWith(
+                            fontSize: 13,
+                            color: colors.textSecondary,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: _iconGap,
@@ -204,7 +238,9 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                                   height: 46,
                                   decoration: BoxDecoration(
                                     color: _icon == key
-                                        ? (isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7))
+                                        ? (isDark
+                                              ? const Color(0xFF1C1C1E)
+                                              : const Color(0xFFF2F2F7))
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(14),
                                   ),
@@ -212,7 +248,9 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                                   child: CategoryIcon(
                                     name: key,
                                     size: 30,
-                                    color: _icon == key ? colors.text : colors.textSecondary,
+                                    color: _icon == key
+                                        ? colors.text
+                                        : colors.textSecondary,
                                   ),
                                 ),
                               ),
@@ -231,7 +269,13 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Color', style: ZType.caption.copyWith(fontSize: 13, color: colors.textSecondary)),
+                        Text(
+                          'Color',
+                          style: ZType.caption.copyWith(
+                            fontSize: 13,
+                            color: colors.textSecondary,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 4,
@@ -241,14 +285,17 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                               GestureDetector(
                                 onTap: () => setState(() => _color = hex),
                                 child: Container(
-                                  width: 32,
-                                  height: 32,
+                                  width: 34,
+                                  height: 34,
                                   decoration: BoxDecoration(
-                                    color: hexColor(hex),
+                                    gradient: swatchGradient(hexColor(hex)),
                                     shape: BoxShape.circle,
-                                    border: _color == hex
-                                        ? Border.all(color: colors.bg, width: 3)
-                                        : null,
+                                    border: Border.all(
+                                      color: _color == hex
+                                          ? colors.text
+                                          : colors.bg,
+                                      width: _color == hex ? 2.5 : 2,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -264,7 +311,9 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                     child: Container(
                       height: 54,
                       decoration: BoxDecoration(
-                        color: _name.text.trim().isEmpty ? colors.border : colors.primary,
+                        color: _name.text.trim().isEmpty
+                            ? colors.border
+                            : colors.primary,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       alignment: Alignment.center,

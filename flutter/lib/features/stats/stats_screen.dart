@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,13 +8,19 @@ import '../../core/theme/tokens.dart';
 import '../../core/theme/typography.dart';
 import '../../models/transaction.dart';
 import '../../state/providers.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/category_icon.dart';
+import '../../widgets/glass_icon_button.dart';
+import '../../widgets/main_header.dart';
+import '../../widgets/treemap_grid.dart';
 
 /// Stats page.
-/// - Time range chips filter by transaction date.
-/// - Two donut charts: Expense and Income split by category.
-/// - A breakdown list under each chart.
-/// Only completed and pending transactions count. Cancelled/scheduled are ignored.
+/// - Header like the Categories tab, with a glass range dropdown on the right.
+/// - Two SubGrid-style treemaps: where the expense goes, and where the income
+///   comes from. The biggest category takes the top-left area.
+/// - A breakdown list under each treemap.
+/// Only completed and pending transactions count. Cancelled/scheduled are
+/// ignored.
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
 
@@ -26,11 +32,11 @@ enum _Range { month, threeMonths, year, all }
 
 extension on _Range {
   String get label => switch (this) {
-        _Range.month => 'Month',
-        _Range.threeMonths => '3M',
-        _Range.year => 'Year',
-        _Range.all => 'All',
-      };
+    _Range.month => 'This month',
+    _Range.threeMonths => 'Last 3 months',
+    _Range.year => 'This year',
+    _Range.all => 'All time',
+  };
 
   DateTime? get cutoff {
     final now = DateTime.now();
@@ -45,6 +51,7 @@ extension on _Range {
 
 class _StatsScreenState extends ConsumerState<StatsScreen> {
   _Range _range = _Range.month;
+  final GlobalKey _rangeKey = GlobalKey();
 
   DateTime? _parseDate(String raw) {
     if (raw.isEmpty) return null;
@@ -67,6 +74,35 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     }).toList();
   }
 
+  Future<void> _openRangeMenu() async {
+    final box = _rangeKey.currentContext?.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null) return;
+    final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final top = origin.dy + box.size.height + 8;
+    final right = overlay.size.width - (origin.dx + box.size.width);
+
+    await showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close',
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 140),
+      pageBuilder: (context, _, _) => _RangeMenu(
+        top: top,
+        right: right < 12 ? 12 : right,
+        selected: _range,
+        onPick: (range) {
+          Navigator.of(context).pop();
+          setState(() => _range = range);
+        },
+      ),
+      transitionBuilder: (context, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -74,133 +110,228 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     final symbol = ref.watch(currencySymbolProvider);
     final txAsync = ref.watch(transactionsProvider);
 
-    return ColoredBox(
+    return Container(
       color: colors.bg,
-      child: SafeArea(
-        bottom: false,
-        child: txAsync.when(
-          loading: () => Center(
-            child: Text(
-              'Loading…',
-              style: ZType.caption.copyWith(color: colors.textTertiary),
-            ),
-          ),
-          error: (e, _) => Center(
-            child: Text(
-              'Could not load stats',
-              style: ZType.body.copyWith(color: colors.textSecondary),
-            ),
-          ),
-          data: (all) {
-            final txs = _inRange(all);
-            final income = txs.where((t) => t.isIncome).toList();
-            final expense = txs.where((t) => !t.isIncome).toList();
-
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 150),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Column(
               children: [
+                const MainHeader(),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Stats', style: ZType.headingLarge.copyWith(color: colors.text)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _RangeChips(
-                  selected: _range,
-                  colors: colors,
-                  isDark: isDark,
-                  onChanged: (r) => setState(() => _range = r),
-                ),
-                const SizedBox(height: 16),
-                _TotalRow(
-                  income: income.fold(0.0, (s, t) => s + t.amount),
-                  expense: expense.fold(0.0, (s, t) => s + t.amount),
-                  symbol: symbol,
-                  colors: colors,
-                ),
-                const SizedBox(height: 16),
-                if (txs.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 40),
-                    child: Center(
-                      child: Text(
-                        'No data for this range',
-                        style: ZType.body.copyWith(color: colors.textTertiary),
+                    Text(
+                      'Stats',
+                      style: ZType.headingLarge.copyWith(
+                        fontSize: 28,
+                        height: 34 / 28,
+                        color: colors.text,
                       ),
                     ),
-                  )
-                else ...[
-                  _CategoryChartCard(
-                    title: 'Expense',
-                    txs: expense,
-                    symbol: symbol,
-                    colors: colors,
-                    isDark: isDark,
-                    accent: colors.red,
-                  ),
-                  const SizedBox(height: 14),
-                  _CategoryChartCard(
-                    title: 'Income',
-                    txs: income,
-                    symbol: symbol,
-                    colors: colors,
-                    isDark: isDark,
-                    accent: colors.green,
-                  ),
-                ],
+                    SizedBox(
+                      key: _rangeKey,
+                      width: 40,
+                      height: 40,
+                      child: GlassIconButton(
+                        name: AppIconName.filter,
+                        size: 40,
+                        iconSize: 18,
+                        active: _range != _Range.month,
+                        accessibilityLabel: 'Time range',
+                        onTap: _openRangeMenu,
+                      ),
+                    ),
+                  ],
+                ),
               ],
-            );
-          },
-        ),
+            ),
+          ),
+          Expanded(
+            child: txAsync.when(
+              loading: () => Center(
+                child: Text(
+                  'Loading…',
+                  style: ZType.caption.copyWith(color: colors.textTertiary),
+                ),
+              ),
+              error: (e, _) => Center(
+                child: Text(
+                  'Could not load stats',
+                  style: ZType.body.copyWith(color: colors.textSecondary),
+                ),
+              ),
+              data: (all) {
+                final txs = _inRange(all);
+                final income = txs.where((t) => t.isIncome).toList();
+                final expense = txs.where((t) => !t.isIncome).toList();
+
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 150),
+                  children: [
+                    _TotalRow(
+                      income: income.fold(0.0, (s, t) => s + t.amount),
+                      expense: expense.fold(0.0, (s, t) => s + t.amount),
+                      symbol: symbol,
+                      colors: colors,
+                    ),
+                    const SizedBox(height: 14),
+                    if (txs.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 40),
+                        child: Center(
+                          child: Text(
+                            'No data for this range',
+                            style: ZType.body.copyWith(
+                              color: colors.textTertiary,
+                            ),
+                          ),
+                        ),
+                      )
+                    else ...[
+                      _CategoryTreemapCard(
+                        title: 'Expense',
+                        txs: expense,
+                        symbol: symbol,
+                        colors: colors,
+                        mapHeight: 210,
+                      ),
+                      const SizedBox(height: 14),
+                      _CategoryTreemapCard(
+                        title: 'Income',
+                        txs: income,
+                        symbol: symbol,
+                        colors: colors,
+                        mapHeight: 170,
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _RangeChips extends StatelessWidget {
-  const _RangeChips({
+/// Glass dropdown under the header button, same design as the Home category
+/// filter panel.
+class _RangeMenu extends StatelessWidget {
+  const _RangeMenu({
+    required this.top,
+    required this.right,
     required this.selected,
-    required this.colors,
-    required this.isDark,
-    required this.onChanged,
+    required this.onPick,
   });
 
+  final double top;
+  final double right;
   final _Range selected;
-  final ZenColors colors;
-  final bool isDark;
-  final ValueChanged<_Range> onChanged;
+  final ValueChanged<_Range> onPick;
 
   @override
   Widget build(BuildContext context) {
-    final activeBg = isDark ? const Color(0x38FFFFFF) : const Color(0x24111111);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = isDark ? ZenTheme.dark : ZenTheme.light;
     final rim = isDark ? const Color(0x29FFFFFF) : const Color(0x14111111);
 
-    return Row(
-      children: [
-        for (final r in _Range.values) ...[
-          GestureDetector(
-            onTap: () => onChanged(r),
-            child: Container(
-              height: 38,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected == r
-                    ? activeBg
-                    : (isDark ? const Color(0x14FFFFFF) : const Color(0x0A111111)),
-                borderRadius: BorderRadius.circular(100),
-                border: Border.all(color: rim, width: 0.5),
+    return Material(
+      type: MaterialType.transparency,
+      child: GestureDetector(
+        onTap: () => Navigator.of(context).maybePop(),
+        child: ColoredBox(
+          color: const Color(0x1F000000),
+          child: Stack(
+            children: [
+              Positioned(
+                top: top,
+                right: right,
+                child: GestureDetector(
+                  onTap: () {},
+                  child: Container(
+                    width: 184,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: rim, width: 0.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 24,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(
+                          sigmaX: isDark ? 18 : 12,
+                          sigmaY: isDark ? 18 : 12,
+                        ),
+                        child: ColoredBox(
+                          color: isDark
+                              ? const Color(0x33000000)
+                              : const Color(0x33FFFFFF),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final range in _Range.values)
+                                  GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () => onPick(range),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              range.label,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontFamily: ZType.family,
+                                                fontSize: 14,
+                                                fontWeight: range == selected
+                                                    ? FontWeight.w600
+                                                    : FontWeight.w400,
+                                                letterSpacing: -0.2,
+                                                height: 18 / 14,
+                                                color: colors.text,
+                                              ),
+                                            ),
+                                          ),
+                                          if (range == selected)
+                                            AppIcon(
+                                              name: AppIconName.check,
+                                              size: 18,
+                                              color: colors.text,
+                                              strokeWidth: 1.2,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              child: Text(
-                r.label,
-                style: (selected == r ? ZType.filterActive : ZType.filterInactive)
-                    .copyWith(color: selected == r ? colors.text : colors.textSecondary),
-              ),
-            ),
+            ],
           ),
-          const SizedBox(width: 8),
-        ],
-      ],
+        ),
+      ),
     );
   }
 }
@@ -273,7 +404,10 @@ class _TotalTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: ZType.statLabel.copyWith(color: colors.textSecondary)),
+          Text(
+            label,
+            style: ZType.statLabel.copyWith(color: colors.textSecondary),
+          ),
           const SizedBox(height: 6),
           Text(
             '$symbol ${grouped2(value)}',
@@ -287,38 +421,39 @@ class _TotalTile extends StatelessWidget {
   }
 }
 
-class _CategoryChartCard extends StatelessWidget {
-  const _CategoryChartCard({
+class _CategoryTreemapCard extends StatelessWidget {
+  const _CategoryTreemapCard({
     required this.title,
     required this.txs,
     required this.symbol,
     required this.colors,
-    required this.isDark,
-    required this.accent,
+    required this.mapHeight,
   });
 
   final String title;
   final List<Transaction> txs;
   final String symbol;
   final ZenColors colors;
-  final bool isDark;
-  final Color accent;
+  final double mapHeight;
 
   @override
   Widget build(BuildContext context) {
-    final total = txs.fold(0.0, (s, t) => s + t.amount);
+    final total = txs.fold(0.0, (sum, tx) => sum + tx.amount);
 
-    // Group by category name.
     final groups = <String, _Group>{};
     for (final tx in txs) {
       final name = tx.categoryName.isEmpty ? 'Other' : tx.categoryName;
-      final g = groups.putIfAbsent(name, () => _Group(name, tx.categoryIcon, tx.categoryColor));
-      g.amount += tx.amount;
+      final group = groups.putIfAbsent(
+        name,
+        () => _Group(name, tx.categoryIcon, tx.categoryColor),
+      );
+      group.amount += tx.amount;
     }
-    final sorted = groups.values.toList()..sort((a, b) => b.amount.compareTo(a.amount));
+    final sorted = groups.values.toList()
+      ..sort((a, b) => b.amount.compareTo(a.amount));
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(24),
@@ -330,57 +465,37 @@ class _CategoryChartCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: ZType.headingMedium.copyWith(color: colors.text)),
+              Text(
+                title,
+                style: ZType.headingMedium.copyWith(color: colors.text),
+              ),
               Text(
                 '$symbol ${grouped2(total)}',
                 style: ZType.statAmount.copyWith(color: colors.text),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          if (sorted.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Center(
-                child: Text(
-                  'Nothing here yet',
-                  style: ZType.txSubtitle.copyWith(color: colors.textTertiary),
+          const SizedBox(height: 12),
+          TreemapGrid(
+            height: mapHeight,
+            cells: [
+              for (final group in sorted)
+                TreemapCell(
+                  label: group.name,
+                  value: group.amount,
+                  color: categoryColor(group.color),
+                  icon: group.icon,
                 ),
-              ),
-            )
-          else ...[
-            Center(
-              child: SizedBox(
-                width: 180,
-                height: 180,
-                child: CustomPaint(
-                  painter: _DonutPainter(
-                    groups: sorted,
-                    total: total,
-                    trackColor: isDark ? const Color(0x22FFFFFF) : const Color(0x0D111111),
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Total',
-                          style: ZType.caption.copyWith(color: colors.textSecondary),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$symbol ${grouped(total)}',
-                          style: ZType.statAmount.copyWith(color: colors.text),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            ],
+          ),
+          if (sorted.isNotEmpty) const SizedBox(height: 12),
+          for (final group in sorted)
+            _BreakdownRow(
+              group: group,
+              total: total,
+              symbol: symbol,
+              colors: colors,
             ),
-            const SizedBox(height: 16),
-            for (final g in sorted) _BreakdownRow(group: g, total: total, symbol: symbol, colors: colors),
-          ],
         ],
       ),
     );
@@ -389,6 +504,7 @@ class _CategoryChartCard extends StatelessWidget {
 
 class _Group {
   _Group(this.name, this.icon, this.color);
+
   final String name;
   final String icon;
   final String color;
@@ -415,7 +531,11 @@ class _BreakdownRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          CategoryIcon(name: group.icon, size: 20, color: categoryColor(group.color)),
+          CategoryIcon(
+            name: group.icon,
+            size: 20,
+            color: categoryColor(group.color),
+          ),
           const SizedBox(width: 9),
           Expanded(
             child: Text(
@@ -445,53 +565,4 @@ class _BreakdownRow extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DonutPainter extends CustomPainter {
-  _DonutPainter({
-    required this.groups,
-    required this.total,
-    required this.trackColor,
-  });
-
-  final List<_Group> groups;
-  final double total;
-  final Color trackColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 8;
-    final stroke = 22.0;
-    final rect = Rect.fromCircle(center: center, radius: radius);
-
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..color = trackColor;
-    canvas.drawCircle(center, radius, track);
-
-    if (total <= 0) return;
-
-    var start = -math.pi / 2;
-    const gap = 0.03; // small gap between slices
-    for (final g in groups) {
-      final sweep = (g.amount / total) * math.pi * 2;
-      if (sweep <= 0) continue;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.butt
-        ..color = categoryColor(g.color);
-      final drawSweep = sweeps(groups) ? (sweep - gap).clamp(0.0, math.pi * 2) : sweep;
-      canvas.drawArc(rect, start + gap / 2, drawSweep, false, paint);
-      start += sweep;
-    }
-  }
-
-  bool sweeps(List<_Group> groups) => groups.length > 1;
-
-  @override
-  bool shouldRepaint(covariant _DonutPainter old) =>
-      old.total != total || old.groups.length != groups.length || old.trackColor != trackColor;
 }

@@ -48,10 +48,13 @@ class CategoryCard extends StatelessWidget {
         width: width,
         height: width,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF232326) : const Color(0xFFF7F7FA),
+          gradient: categoryGradient(
+            categoryColor(category.color),
+            isDark: isDark,
+          ),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? const Color(0x0DFFFFFF) : const Color(0x0A111111),
+            color: isDark ? const Color(0x14FFFFFF) : const Color(0x0A111111),
             width: 0.5,
           ),
         ),

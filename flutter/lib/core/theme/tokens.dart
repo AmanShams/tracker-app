@@ -1,4 +1,4 @@
-import 'dart:ui' show Color;
+import 'package:flutter/painting.dart';
 
 /// All 18 color tokens from the React Native `store/themeStore.ts`.
 /// The values are copied 1:1. Do not invent new colors.
@@ -111,4 +111,29 @@ Color hexColor(String? hex, {Color fallback = const Color(0xFF9CA3AF)}) {
 }
 
 /// Old code built translucent colors with string suffixes (`${color}1F`).
-Color withOpacityHex(String? hex, double opacity) => hexColor(hex).withValues(alpha: opacity);
+Color withOpacityHex(String? hex, double opacity) =>
+    hexColor(hex).withValues(alpha: opacity);
+
+/// Diagonal tint gradient behind a category card. Style taken from the
+/// SubGrid reference: a pale tint at the top-left, a deeper tint at the
+/// bottom-right.
+LinearGradient categoryGradient(Color base, {bool isDark = false}) {
+  return LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      base.withValues(alpha: isDark ? 0.16 : 0.10),
+      base.withValues(alpha: isDark ? 0.34 : 0.26),
+    ],
+  );
+}
+
+/// Swatch gradient for the color picker: pale version of the color down to the
+/// color itself.
+LinearGradient swatchGradient(Color base) {
+  return LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color.lerp(const Color(0xFFFFFFFF), base, 0.45)!, base],
+  );
+}

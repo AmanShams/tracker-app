@@ -100,7 +100,7 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 |---|---|---|---|
 | C1 | Grid | **NOW** | 3 columns, 8 px gap, 16 px side padding. |
 | C2 | Type tabs | **NOW** | Expense / Income. |
-| C3 | Category card | **NOW** | Icon, name, transaction count. Brand icons sort after normal icons. |
+| C3 | Category card | **NOW** | Icon, name, transaction count. Brand icons sort after normal icons. The tile background is a diagonal gradient of the category color (pale tint → deeper tint), same idea as the SubGrid reference. |
 | C4 | Header action | **NOW** | `+` glass button → create category. |
 | C5 | Long press card | **NOW** | Haptic, then popup with Edit / Delete. |
 | C6 | Empty state | **NOW** | "No categories yet". |
@@ -113,7 +113,7 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 | CC1 | Name field | **NOW** | "Category name here". |
 | CC2 | Type | **NOW** | Income / expense. |
 | CC3 | Icon picker | **NOW** | Grid of icons plus brand icons. |
-| CC4 | Color picker | **NOW** | 12 preset colors. |
+| CC4 | Color picker | **NOW** | 16 preset colors, each shown as a diagonal gradient swatch (pale → full color). |
 | CC5 | Save | **NOW** | Create or update. System categories cannot be archived. Deleting a category keeps old transactions (category snapshot). |
 
 ## 7. Profile tab
@@ -144,11 +144,11 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 
 | ID | Feature | Flag | Details |
 |---|---|---|---|
-| S1 | Screen + header | **LATER** | Tab icon stays. Screen is a placeholder. |
-| S2 | Range selector | **LATER** | 7 Days / 30 Days / 1 Year / All, in a glass dropdown. |
+| S1 | Screen + header | **NOW** | Header is the same as the Categories tab (`MainHeader`, 28 pt title, glass icon button on the right). Income and Expense total tiles under it. |
+| S2 | Range selector | **NOW** | Glass dropdown under the header button, same panel as the Home category filter. Rows: This month / Last 3 months / This year / All time, check mark on the active one. |
 | S3 | Cash flow chart | **LATER** | Bicolor area chart, running balance, "Start" point, net badge, tap tooltip. |
 | S4 | Pinch zoom + slider | **LATER** | Zoom 0.5–3×, pinch gesture, minimum 8 px per point. |
-| S5 | Income and expense pie charts | **LATER** | Two charts side by side, legend with percentage, "No incomes." / "No expenses." empty text. |
+| S5 | Income and expense treemaps | **NOW** | Replaces the pie charts. One SubGrid-style squarified treemap per type (Expense, then Income), biggest category top-left, each tile tinted with the category gradient and showing its icon, name and short amount. A breakdown list with percentage sits under each treemap. |
 | S6 | Category tooltip | **LATER** | Tap a pie slice → card with category, count, total, and the transaction list. |
 | S7 | Financial activity heatmap | **LATER** | GitHub style, 1-year grid, weekday rows, month labels, auto-scroll to today. |
 | S8 | Category filter | **LATER** | Same dropdown as the home screen. |
