@@ -19,6 +19,11 @@ final prefsProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError('prefsProvider must be overridden in main()');
 });
 
+/// Currency symbol picked by the user, saved in prefs under 'currency'.
+final currencySymbolProvider = Provider<String>((ref) {
+  return ref.watch(prefsProvider).getString('currency') ?? 'Rs';
+});
+
 final databaseProvider = FutureProvider<Database>((ref) async {
   final db = await AppDatabase.open();
   final importer = LegacyImporter(db, ref.watch(prefsProvider));
@@ -35,24 +40,35 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override
   ThemeMode build() {
     final raw = ref.watch(prefsProvider).getString(_key);
-    return raw == 'dark' ? ThemeMode.dark : ThemeMode.light;
+    return switch (raw) {
+      'dark' => ThemeMode.dark,
+      'light' => ThemeMode.light,
+      _ => ThemeMode.system,
+    };
   }
 
   void set(ThemeMode mode) {
     state = mode;
-    ref.read(prefsProvider).setString(_key, mode == ThemeMode.dark ? 'dark' : 'light');
+    ref.read(prefsProvider).setString(_key, switch (mode) {
+      ThemeMode.dark => 'dark',
+      ThemeMode.light => 'light',
+      ThemeMode.system => 'system',
+    });
   }
 
-  void toggle() => set(state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark);
+  void toggle() =>
+      set(state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark);
 }
 
-final themeModeProvider =
-    NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
+);
 
 // ─── Transactions ────────────────────────────────────────────────────────
 
 class TransactionsNotifier extends AsyncNotifier<List<Transaction>> {
-  TransactionDao get _dao => TransactionDao(ref.read(databaseProvider).requireValue);
+  TransactionDao get _dao =>
+      TransactionDao(ref.read(databaseProvider).requireValue);
 
   @override
   Future<List<Transaction>> build() async {
@@ -76,7 +92,8 @@ class TransactionsNotifier extends AsyncNotifier<List<Transaction>> {
   Future<void> replaceTx(Transaction tx) async {
     await _dao.upsert(tx);
     final next = [
-      for (final item in state.value ?? const <Transaction>[]) item.id == tx.id ? tx : item,
+      for (final item in state.value ?? const <Transaction>[])
+        item.id == tx.id ? tx : item,
     ];
     state = AsyncValue.data(next);
   }
@@ -95,7 +112,11 @@ class TransactionsNotifier extends AsyncNotifier<List<Transaction>> {
     final updated = [
       for (final item in current)
         item.id == id
-            ? item.copyWith(status: TransactionStatus.completed, executedAt: now, updatedAt: now)
+            ? item.copyWith(
+                status: TransactionStatus.completed,
+                executedAt: now,
+                updatedAt: now,
+              )
             : item,
     ];
     state = AsyncValue.data(updated);
@@ -105,7 +126,9 @@ class TransactionsNotifier extends AsyncNotifier<List<Transaction>> {
 }
 
 final transactionsProvider =
-    AsyncNotifierProvider<TransactionsNotifier, List<Transaction>>(TransactionsNotifier.new);
+    AsyncNotifierProvider<TransactionsNotifier, List<Transaction>>(
+      TransactionsNotifier.new,
+    );
 
 // ─── Categories ──────────────────────────────────────────────────────────
 
@@ -152,7 +175,9 @@ class CategoriesNotifier extends AsyncNotifier<List<Category>> {
 }
 
 final categoriesProvider =
-    AsyncNotifierProvider<CategoriesNotifier, List<Category>>(CategoriesNotifier.new);
+    AsyncNotifierProvider<CategoriesNotifier, List<Category>>(
+      CategoriesNotifier.new,
+    );
 
 // ─── Wallets ─────────────────────────────────────────────────────────────
 
@@ -167,8 +192,9 @@ class WalletsNotifier extends AsyncNotifier<List<Wallet>> {
   }
 }
 
-final walletsProvider =
-    AsyncNotifierProvider<WalletsNotifier, List<Wallet>>(WalletsNotifier.new);
+final walletsProvider = AsyncNotifierProvider<WalletsNotifier, List<Wallet>>(
+  WalletsNotifier.new,
+);
 
 final defaultWalletProvider = Provider<Wallet?>((ref) {
   final wallets = ref.watch(walletsProvider).value;
@@ -194,7 +220,8 @@ class BalanceSummary {
   final double upcomingAmount;
 
   /// Old home screen row: "If settled".
-  double get projectedIfSettled => totalBalance + pendingIncome - pendingExpenses;
+  double get projectedIfSettled =>
+      totalBalance + pendingIncome - pendingExpenses;
 
   static BalanceSummary fromTransactions(List<Transaction> txs) {
     final wallets = <String, double>{};
@@ -205,7 +232,8 @@ class BalanceSummary {
     for (final tx in txs) {
       if (tx.status == TransactionStatus.completed) {
         wallets[tx.walletId] =
-            (wallets[tx.walletId] ?? 0) + (tx.isIncome ? tx.amount : -tx.amount);
+            (wallets[tx.walletId] ?? 0) +
+            (tx.isIncome ? tx.amount : -tx.amount);
       } else if (tx.status == TransactionStatus.pending) {
         if (tx.isIncome) {
           pendingIn += tx.amount;
@@ -230,5 +258,8 @@ class BalanceSummary {
 /// Null while transactions load, so the skeleton shows.
 final balanceSummaryProvider = Provider<BalanceSummary?>((ref) {
   final tx = ref.watch(transactionsProvider);
-  return tx.maybeWhen(data: BalanceSummary.fromTransactions, orElse: () => null);
+  return tx.maybeWhen(
+    data: BalanceSummary.fromTransactions,
+    orElse: () => null,
+  );
 });

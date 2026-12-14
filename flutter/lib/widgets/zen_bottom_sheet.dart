@@ -43,15 +43,20 @@ class ZenBottomSheet extends StatefulWidget {
   State<ZenBottomSheet> createState() => _ZenBottomSheetState();
 }
 
-class _ZenBottomSheetState extends State<ZenBottomSheet> with SingleTickerProviderStateMixin {
+class _ZenBottomSheetState extends State<ZenBottomSheet>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 220),
   );
-  late final Animation<double> _backdrop = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-  late final Animation<double> _slide = Tween<double>(begin: 1, end: 0).animate(
-    CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+  late final Animation<double> _backdrop = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOut,
   );
+  late final Animation<double> _slide = Tween<double>(
+    begin: 1,
+    end: 0,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
   double _drag = 0;
 
@@ -77,7 +82,10 @@ class _ZenBottomSheetState extends State<ZenBottomSheet> with SingleTickerProvid
     final colors = isDark ? ZenTheme.dark : ZenTheme.light;
     final media = MediaQuery.of(context);
     final height = media.size.height;
-    final sheetHeight = (height * widget.heightRatio).clamp(0.0, height - media.padding.top - 16);
+    final sheetHeight = (height * widget.heightRatio).clamp(
+      0.0,
+      height - media.padding.top - 16,
+    );
 
     return AnimatedBuilder(
       animation: _controller,
@@ -101,7 +109,8 @@ class _ZenBottomSheetState extends State<ZenBottomSheet> with SingleTickerProvid
                 offset: Offset(0, (sheetHeight * _slide.value) + dragOffset),
                 child: GestureDetector(
                   onVerticalDragStart: (_) => setState(() => _drag = 0),
-                  onVerticalDragUpdate: (details) => setState(() => _drag += details.delta.dy),
+                  onVerticalDragUpdate: (details) =>
+                      setState(() => _drag += details.delta.dy),
                   onVerticalDragEnd: (details) {
                     final velocity = details.primaryVelocity ?? 0;
                     if (_drag > 120 || velocity > 800) {
@@ -114,7 +123,9 @@ class _ZenBottomSheetState extends State<ZenBottomSheet> with SingleTickerProvid
                     height: sheetHeight,
                     decoration: BoxDecoration(
                       color: widget.backgroundColor ?? colors.bg,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(28),
+                      ),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.18),
@@ -124,7 +135,9 @@ class _ZenBottomSheetState extends State<ZenBottomSheet> with SingleTickerProvid
                       ],
                     ),
                     child: ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(28),
+                      ),
                       child: Column(
                         children: [
                           Padding(
@@ -133,12 +146,19 @@ class _ZenBottomSheetState extends State<ZenBottomSheet> with SingleTickerProvid
                               width: 38,
                               height: 5,
                               decoration: BoxDecoration(
-                                color: colors.textTertiary.withValues(alpha: 0.5),
+                                color: colors.textTertiary.withValues(
+                                  alpha: 0.5,
+                                ),
                                 borderRadius: BorderRadius.circular(3),
                               ),
                             ),
                           ),
-                          Expanded(child: widget.child),
+                          Expanded(
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: widget.child,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -178,7 +198,10 @@ class ZenSheetMessage extends StatelessWidget {
         children: [
           Text(title, style: ZType.headingLarge.copyWith(color: colors.text)),
           const SizedBox(height: 8),
-          Text(message, style: ZType.bodySmall.copyWith(color: colors.textSecondary)),
+          Text(
+            message,
+            style: ZType.bodySmall.copyWith(color: colors.textSecondary),
+          ),
           const SizedBox(height: 20),
           GestureDetector(
             onTap: onClose ?? () => Navigator.of(context).pop(),

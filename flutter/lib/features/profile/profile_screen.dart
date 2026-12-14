@@ -22,7 +22,9 @@ class ProfileScreen extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = isDark ? ZenTheme.dark : ZenTheme.light;
     final wallets = ref.watch(walletsProvider).value ?? const <Wallet>[];
-    final selectedCurrency = wallets.isNotEmpty ? wallets.first.currency : 'INR';
+    final selectedCurrency = wallets.isNotEmpty
+        ? wallets.first.currency
+        : 'INR';
 
     return Container(
       color: colors.bg,
@@ -30,11 +32,14 @@ class ProfileScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
         children: [
           const MainHeader(),
-          Text('Profile', style: ZType.headingLarge.copyWith(
-            fontSize: 28,
-            height: 34 / 28,
-            color: colors.text,
-          )),
+          Text(
+            'Profile',
+            style: ZType.headingLarge.copyWith(
+              fontSize: 28,
+              height: 34 / 28,
+              color: colors.text,
+            ),
+          ),
           const SizedBox(height: 18),
           Row(
             children: [
@@ -44,16 +49,26 @@ class ProfileScreen extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: colors.accent.withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF8F8F8)),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF1C1C1E)
+                        : const Color(0xFFF8F8F8),
+                  ),
                 ),
                 alignment: Alignment.center,
-                child: Text('AD', style: ZType.headingMedium.copyWith(color: colors.accent)),
+                child: Text(
+                  'AD',
+                  style: ZType.headingMedium.copyWith(color: colors.accent),
+                ),
               ),
               const SizedBox(width: 14),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Aman Dev', style: ZType.headingMedium.copyWith(color: colors.text)),
+                  Text(
+                    'Aman Dev',
+                    style: ZType.headingMedium.copyWith(color: colors.text),
+                  ),
                   const SizedBox(height: 6),
                   _CurrencyRow(
                     currency: selectedCurrency,
@@ -64,21 +79,37 @@ class ProfileScreen extends ConsumerWidget {
                     },
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: colors.accent.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text('Premium Plan', style: ZType.caption.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.accent,
-                    )),
+                    child: Text(
+                      'Premium Plan',
+                      style: ZType.caption.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.accent,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 22),
+          Text(
+            'Appearance',
+            style: ZType.bodySmall.copyWith(
+              fontWeight: FontWeight.w500,
+              color: colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _AppearanceCard(colors: colors, isDark: isDark),
+          const SizedBox(height: 18),
           Container(
             decoration: BoxDecoration(
               color: colors.surface,
@@ -93,7 +124,11 @@ class ProfileScreen extends ConsumerWidget {
                   isDark: isDark,
                   onTap: () => showImportSheet(context),
                 ),
-                Container(height: 0.5, margin: const EdgeInsets.only(left: 58), color: colors.separator),
+                Container(
+                  height: 0.5,
+                  margin: const EdgeInsets.only(left: 58),
+                  color: colors.separator,
+                ),
                 _MenuRow(
                   icon: Icons.share_outlined,
                   title: 'Export Transactions (JSON)',
@@ -116,11 +151,88 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
+/// Light / Dark / System switch. The choice is saved in prefs.
+class _AppearanceCard extends ConsumerWidget {
+  const _AppearanceCard({required this.colors, required this.isDark});
+
+  final ZenColors colors;
+  final bool isDark;
+
+  static const List<(ThemeMode, String, IconData)> _options = [
+    (ThemeMode.system, 'System', Icons.phone_iphone),
+    (ThemeMode.light, 'Light', Icons.light_mode_outlined),
+    (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          for (final option in _options)
+            Expanded(
+              child: _pill(
+                label: option.$2,
+                icon: option.$3,
+                selected: mode == option.$1,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  ref.read(themeModeProvider.notifier).set(option.$1);
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pill({
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final foreground = selected ? colors.bg : colors.textSecondary;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        height: 44,
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? colors.text : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: foreground),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: ZType.bodySmall.copyWith(
+                fontWeight: FontWeight.w500,
+                color: foreground,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CurrencyRow extends StatelessWidget {
-  const _CurrencyRow({
-    required this.currency,
-    required this.onChange,
-  });
+  const _CurrencyRow({required this.currency, required this.onChange});
 
   final String currency;
   final void Function(String?) onChange;
@@ -148,7 +260,11 @@ class _CurrencyRow extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           PopupMenuButton<String>(
-            icon: Icon(Icons.arrow_drop_down, size: 16, color: colors.textTertiary),
+            icon: Icon(
+              Icons.arrow_drop_down,
+              size: 16,
+              color: colors.textTertiary,
+            ),
             onSelected: (String? newCurr) {
               onChange(newCurr);
             },
@@ -192,7 +308,9 @@ class _MenuRow extends StatelessWidget {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF5F5F7),
+                color: isDark
+                    ? const Color(0xFF1C1C1E)
+                    : const Color(0xFFF5F5F7),
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(color: colors.border),
               ),
@@ -201,10 +319,13 @@ class _MenuRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(title, style: ZType.body.copyWith(
-                fontWeight: FontWeight.w500,
-                color: colors.text,
-              )),
+              child: Text(
+                title,
+                style: ZType.body.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: colors.text,
+                ),
+              ),
             ),
             Icon(Icons.chevron_right, size: 16, color: colors.textTertiary),
           ],
@@ -239,7 +360,10 @@ class _ExportSheet extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Export JSON', style: ZType.headingMedium.copyWith(color: colors.text)),
+          Text(
+            'Export JSON',
+            style: ZType.headingMedium.copyWith(color: colors.text),
+          ),
           const SizedBox(height: 4),
           Text(
             '${txs.length} transactions. Copy this text, or share it to yourself.',
@@ -289,7 +413,12 @@ class _ExportSheet extends ConsumerWidget {
                   background: colors.text,
                   foreground: colors.bg,
                   onTap: () async {
-                    await SharePlus.instance.share(ShareParams(text: json, subject: 'Expense tracker backup'));
+                    await SharePlus.instance.share(
+                      ShareParams(
+                        text: json,
+                        subject: 'Expense tracker backup',
+                      ),
+                    );
                   },
                 ),
               ),
@@ -384,7 +513,10 @@ class _ImportSheetState extends ConsumerState<_ImportSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Import JSON', style: ZType.headingMedium.copyWith(color: colors.text)),
+          Text(
+            'Import JSON',
+            style: ZType.headingMedium.copyWith(color: colors.text),
+          ),
           const SizedBox(height: 4),
           Text(
             'Paste the JSON exported from the old app, then press Import.',
@@ -413,7 +545,11 @@ class _ImportSheetState extends ConsumerState<_ImportSheet> {
                 decoration: InputDecoration(
                   border: InputBorder.none,
                   hintText: '[ { "name": "Coffee", "amount": 120, ... } ]',
-                  hintStyle: TextStyle(fontFamily: 'monospace', fontSize: 11, color: colors.textTertiary),
+                  hintStyle: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    color: colors.textTertiary,
+                  ),
                 ),
               ),
             ),
@@ -481,10 +617,15 @@ class _SheetButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(16),
-          border: border == null ? null : Border.all(color: border!, width: 0.5),
+          border: border == null
+              ? null
+              : Border.all(color: border!, width: 0.5),
         ),
         alignment: Alignment.center,
-        child: Text(label, style: ZType.actionLabel.copyWith(fontSize: 15, color: foreground)),
+        child: Text(
+          label,
+          style: ZType.actionLabel.copyWith(fontSize: 15, color: foreground),
+        ),
       ),
     );
   }

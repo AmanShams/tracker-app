@@ -12,7 +12,11 @@ import '../../widgets/glass_icon_button.dart';
 import 'home_state.dart';
 
 const _filters = [TxFilter.all, TxFilter.expense, TxFilter.income];
-const _labels = {TxFilter.all: 'All', TxFilter.expense: 'Expense', TxFilter.income: 'Income'};
+const _labels = {
+  TxFilter.all: 'All',
+  TxFilter.expense: 'Expense',
+  TxFilter.income: 'Income',
+};
 
 /// Pills row. Watches only the filter state, never the transaction list.
 class FilterRow extends ConsumerWidget {
@@ -42,7 +46,9 @@ class FilterRow extends ConsumerWidget {
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0x14FFFFFF) : const Color(0x0A111111),
+                color: isDark
+                    ? const Color(0x14FFFFFF)
+                    : const Color(0x0A111111),
                 borderRadius: BorderRadius.circular(100),
                 border: Border.all(color: rim, width: 0.5),
               ),
@@ -60,8 +66,15 @@ class FilterRow extends ConsumerWidget {
                     ),
                   Text(
                     _labels[type]!,
-                    style: (filter.type == type ? ZType.filterActive : ZType.filterInactive)
-                        .copyWith(color: filter.type == type ? colors.text : colors.textSecondary),
+                    style:
+                        (filter.type == type
+                                ? ZType.filterActive
+                                : ZType.filterInactive)
+                            .copyWith(
+                              color: filter.type == type
+                                  ? colors.text
+                                  : colors.textSecondary,
+                            ),
                   ),
                 ],
               ),
@@ -95,7 +108,11 @@ class FilterRow extends ConsumerWidget {
 
 /// Glass panel anchored under the filter button. Same width, radius and rows
 /// as the old dropdown.
-Future<void> showCategoryFilter(BuildContext context, WidgetRef ref, GlobalKey anchorKey) async {
+Future<void> showCategoryFilter(
+  BuildContext context,
+  WidgetRef ref,
+  GlobalKey anchorKey,
+) async {
   final box = anchorKey.currentContext?.findRenderObject() as RenderBox?;
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
   if (box == null || overlay == null) return;
@@ -113,15 +130,16 @@ Future<void> showCategoryFilter(BuildContext context, WidgetRef ref, GlobalKey a
         anchorRight: overlay.size.width - (origin.dx + box.size.width),
       );
     },
-    transitionBuilder: (context, animation, _, child) => FadeTransition(
-      opacity: animation,
-      child: child,
-    ),
+    transitionBuilder: (context, animation, _, child) =>
+        FadeTransition(opacity: animation, child: child),
   );
 }
 
 class _CategoryFilterOverlay extends ConsumerWidget {
-  const _CategoryFilterOverlay({required this.anchorTop, required this.anchorRight});
+  const _CategoryFilterOverlay({
+    required this.anchorTop,
+    required this.anchorRight,
+  });
 
   final double anchorTop;
   final double anchorRight;
@@ -136,120 +154,177 @@ class _CategoryFilterOverlay extends ConsumerWidget {
     final names = ref.watch(homeCategoryNamesProvider);
     final meta = ref.watch(homeCategoryMetaProvider);
 
-    return GestureDetector(
-      onTap: () => Navigator.of(context).maybePop(),
-      child: ColoredBox(
-        color: const Color(0x1F000000),
-        child: Stack(
-          children: [
-            Positioned(
-              top: anchorTop,
-              right: anchorRight < 12 ? 12 : anchorRight,
-              child: GestureDetector(
-                onTap: () {},
-                child: Container(
-                  width: 218,
-                  constraints: const BoxConstraints(maxHeight: 300 + 60),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: rim, width: 0.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.18),
-                        blurRadius: 24,
-                        offset: const Offset(0, 12),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(26),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: isDark ? 22 : 17, sigmaY: isDark ? 22 : 17),
-                      child: ColoredBox(
-                        color: isDark ? const Color(0xCC1C1C1E) : const Color(0xCCF2F2F7),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (filter.isCategoryFilterActive)
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: GestureDetector(
-                                  onTap: () => ref.read(homeFilterProvider.notifier).clearCategories(),
+    return Material(
+      type: MaterialType.transparency,
+      child: GestureDetector(
+        onTap: () => Navigator.of(context).maybePop(),
+        child: ColoredBox(
+          color: const Color(0x1F000000),
+          child: Stack(
+            children: [
+              Positioned(
+                top: anchorTop,
+                right: anchorRight < 12 ? 12 : anchorRight,
+                child: GestureDetector(
+                  onTap: () {},
+                  child: Container(
+                    width: 218,
+                    constraints: const BoxConstraints(maxHeight: 300 + 60),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(color: rim, width: 0.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 24,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(26),
+                      // Same glass as the floating tab bar.
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(
+                          sigmaX: isDark ? 18 : 12,
+                          sigmaY: isDark ? 18 : 12,
+                        ),
+                        child: ColoredBox(
+                          color: isDark
+                              ? const Color(0x33000000)
+                              : const Color(0x33FFFFFF),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (filter.isCategoryFilterActive)
+                                Align(
+                                  alignment: Alignment.centerRight,
                                   child: Padding(
-                                    padding: const EdgeInsets.only(right: 14, top: 8, bottom: 4),
-                                    child: Text(
-                                      'Show all',
-                                      style: ZType.txSubtitle.copyWith(
-                                        color: isDark ? colors.primary : colors.accent,
-                                        fontWeight: FontWeight.w600,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      12,
+                                      8,
+                                      12,
+                                      2,
+                                    ),
+                                    child: GestureDetector(
+                                      onTap: () => ref
+                                          .read(homeFilterProvider.notifier)
+                                          .clearCategories(),
+                                      // No `alignment` here: it would make the
+                                      // pill grow to the panel width.
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isDark
+                                              ? const Color(0x14FFFFFF)
+                                              : const Color(0x0A111111),
+                                          borderRadius: BorderRadius.circular(
+                                            100,
+                                          ),
+                                          border: Border.all(
+                                            color: rim,
+                                            width: 0.5,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Show all',
+                                          style: ZType.link.copyWith(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500,
+                                            color: isDark
+                                                ? colors.primary
+                                                : colors.text,
+                                            decoration: TextDecoration.none,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            Flexible(
-                              child: ListView.builder(
-                                shrinkWrap: true,
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                itemCount: names.length,
-                                itemBuilder: (context, index) {
-                                  final name = names[index];
-                                  final tx = meta[name];
-                                  final hidden = filter.hiddenCategories.contains(name);
-                                  return GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () => ref.read(homeFilterProvider.notifier).toggleCategory(name),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                                      child: Row(
-                                        children: [
-                                          CategoryIcon(
-                                            name: tx?.categoryIcon,
-                                            size: 23,
-                                            color: hidden
-                                                ? colors.textTertiary
-                                                : categoryColor(tx?.categoryColor),
-                                          ),
-                                          const SizedBox(width: 9),
-                                          Expanded(
-                                            child: Text(
-                                              name,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontFamily: ZType.family,
-                                                fontSize: 14,
-                                                letterSpacing: -0.1,
-                                                height: 18 / 14,
-                                                color: hidden ? colors.textTertiary : colors.text,
-                                                decoration: hidden ? TextDecoration.lineThrough : null,
-                                                decorationColor: colors.textTertiary,
+                              Flexible(
+                                child: ListView.builder(
+                                  shrinkWrap: true,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  itemCount: names.length,
+                                  itemBuilder: (context, index) {
+                                    final name = names[index];
+                                    final tx = meta[name];
+                                    final hidden = filter.hiddenCategories
+                                        .contains(name);
+                                    return GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => ref
+                                          .read(homeFilterProvider.notifier)
+                                          .toggleCategory(name),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 9,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            CategoryIcon(
+                                              name: tx?.categoryIcon,
+                                              size: 23,
+                                              color: hidden
+                                                  ? colors.textTertiary
+                                                  : categoryColor(
+                                                      tx?.categoryColor,
+                                                    ),
+                                            ),
+                                            const SizedBox(width: 9),
+                                            Expanded(
+                                              child: Text(
+                                                name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontFamily: ZType.family,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w400,
+                                                  letterSpacing: -0.1,
+                                                  height: 18 / 14,
+                                                  color: hidden
+                                                      ? colors.textTertiary
+                                                      : colors.text,
+                                                  decoration: hidden
+                                                      ? TextDecoration
+                                                            .lineThrough
+                                                      : TextDecoration.none,
+                                                  decorationColor:
+                                                      colors.textTertiary,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          if (!hidden)
-                                            AppIcon(
-                                              name: AppIconName.check,
-                                              size: 24,
-                                              color: colors.text,
-                                              strokeWidth: 1,
-                                            ),
-                                        ],
+                                            if (!hidden)
+                                              AppIcon(
+                                                name: AppIconName.check,
+                                                size: 24,
+                                                color: colors.text,
+                                                strokeWidth: 1,
+                                              ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  );
-                                },
+                                    );
+                                  },
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

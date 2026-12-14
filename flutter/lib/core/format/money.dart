@@ -1,17 +1,4 @@
 import 'package:intl/intl.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-final sharedPreferencesProvider = Provider<dynamic>((ref) {
-  throw UnimplementedError('sharedPreferencesProvider must be overridden in main()');
-});
-
-/// Provider that returns the currency symbol selected by the user (saved in
-/// shared prefs under the key 'currency'). Falls back to 'Rs' if nothing
-/// is set.
-final currencySymbolProvider = Provider<String>((ref) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  return prefs.getString('currency') ?? 'Rs';
-});
 
 /// Grouping used by the old screens. Amounts and the balance use 3-digit
 /// groups; the two money cards used `en-IN` (lakh grouping).
