@@ -15,6 +15,7 @@ enum AppIconName {
   plus,
   close,
   filter,
+  search,
   check,
   sun,
   moon,
@@ -252,6 +253,14 @@ class _AppIconPainter extends CustomPainter {
             ..close(),
           stroke,
         );
+      case AppIconName.search:
+        canvas
+          ..drawCircle(const Offset(7.2, 7.2), 4.2, stroke)
+          ..drawLine(
+            const Offset(10.4, 10.4),
+            const Offset(13.2, 13.2),
+            stroke,
+          );
       case AppIconName.check:
         canvas.drawPath(
           Path()

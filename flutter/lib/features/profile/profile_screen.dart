@@ -13,6 +13,26 @@ import '../../widgets/glass_menu.dart';
 import '../../widgets/main_header.dart';
 import '../../widgets/zen_bottom_sheet.dart';
 
+// ─── Export ──────────────────────────────────────────────────────────────
+
+Future<void> showExportSheet(BuildContext context) {
+  return ZenBottomSheet.show(
+    context,
+    heightRatio: 0.62,
+    child: const _ExportSheet(),
+  );
+}
+
+// ─── Import ──────────────────────────────────────────────────────────────
+
+Future<void> showImportSheet(BuildContext context) {
+  return ZenBottomSheet.show(
+    context,
+    heightRatio: 0.66,
+    child: const _ImportSheet(),
+  );
+}
+
 /// Port of `app/(tabs)/profile.tsx`. Shows the data transfer rows now;
 /// reminders and sound are LATER in REQUIREMENTS.md, so they are not shown.
 class ProfileScreen extends ConsumerWidget {
@@ -77,7 +97,7 @@ class ProfileScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Aman Dev',
+                      'Aman Shams',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: ZType.headingMedium.copyWith(
@@ -174,11 +194,6 @@ class ProfileScreen extends ConsumerWidget {
 
 /// Light / Dark / System switch. The choice is saved in prefs.
 class _AppearanceCard extends ConsumerWidget {
-  const _AppearanceCard({required this.colors, required this.isDark});
-
-  final ZenColors colors;
-  final bool isDark;
-
   static const List<(ThemeMode, String, AppIconName)> _options = [
     (ThemeMode.system, 'System', AppIconName.device),
     (ThemeMode.light, 'Light', AppIconName.sun),
@@ -187,10 +202,15 @@ class _AppearanceCard extends ConsumerWidget {
 
   static const Color _rimLight = Color(0x14111111);
   static const Color _rimDark = Color(0x29FFFFFF);
+
   static const Color _fillLight = Color(0x0A111111);
+
   static const Color _fillDark = Color(0x14FFFFFF);
   static const Color _activeLight = Color(0x24111111);
   static const Color _activeDark = Color(0x38FFFFFF);
+  final ZenColors colors;
+  final bool isDark;
+  const _AppearanceCard({required this.colors, required this.isDark});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -278,15 +298,15 @@ class _AppearanceCard extends ConsumerWidget {
 
 /// Small currency pill. Tapping it opens the glass dropdown.
 class _CurrencyPill extends ConsumerStatefulWidget {
+  final String currency;
+
+  final ZenColors colors;
+  final bool isDark;
   const _CurrencyPill({
     required this.currency,
     required this.colors,
     required this.isDark,
   });
-
-  final String currency;
-  final ZenColors colors;
-  final bool isDark;
 
   @override
   ConsumerState<_CurrencyPill> createState() => _CurrencyPillState();
@@ -294,24 +314,6 @@ class _CurrencyPill extends ConsumerStatefulWidget {
 
 class _CurrencyPillState extends ConsumerState<_CurrencyPill> {
   final GlobalKey _anchor = GlobalKey();
-
-  void _open() {
-    HapticFeedback.selectionClick();
-    showGlassMenu(
-      context,
-      anchorKey: _anchor,
-      selected: widget.currency,
-      items: [
-        for (final entry in kCurrencySymbols.entries)
-          GlassMenuItem(
-            value: entry.key,
-            label: entry.key,
-            trailing: entry.value,
-          ),
-      ],
-      onPick: (code) => ref.read(currencyCodeProvider.notifier).set(code),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -356,71 +358,24 @@ class _CurrencyPillState extends ConsumerState<_CurrencyPill> {
       ),
     );
   }
-}
 
-class _MenuRow extends StatelessWidget {
-  const _MenuRow({
-    required this.icon,
-    required this.title,
-    required this.colors,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final ZenColors colors;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF1C1C1E)
-                    : const Color(0xFFF5F5F7),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: colors.border),
-              ),
-              alignment: Alignment.center,
-              child: Icon(icon, size: 17, color: colors.text),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                title,
-                style: ZType.body.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: colors.text,
-                ),
-              ),
-            ),
-            Icon(Icons.chevron_right, size: 16, color: colors.textTertiary),
-          ],
-        ),
-      ),
+  void _open() {
+    HapticFeedback.selectionClick();
+    showGlassMenu(
+      context,
+      anchorKey: _anchor,
+      selected: widget.currency,
+      items: [
+        for (final entry in kCurrencySymbols.entries)
+          GlassMenuItem(
+            value: entry.key,
+            label: entry.key,
+            trailing: entry.value,
+          ),
+      ],
+      onPick: (code) => ref.read(currencyCodeProvider.notifier).set(code),
     );
   }
-}
-
-// ─── Export ──────────────────────────────────────────────────────────────
-
-Future<void> showExportSheet(BuildContext context) {
-  return ZenBottomSheet.show(
-    context,
-    heightRatio: 0.62,
-    child: const _ExportSheet(),
-  );
 }
 
 class _ExportSheet extends ConsumerWidget {
@@ -508,16 +463,6 @@ class _ExportSheet extends ConsumerWidget {
   }
 }
 
-// ─── Import ──────────────────────────────────────────────────────────────
-
-Future<void> showImportSheet(BuildContext context) {
-  return ZenBottomSheet.show(
-    context,
-    heightRatio: 0.66,
-    child: const _ImportSheet(),
-  );
-}
-
 class _ImportSheet extends ConsumerStatefulWidget {
   const _ImportSheet();
 
@@ -530,56 +475,6 @@ class _ImportSheetState extends ConsumerState<_ImportSheet> {
   String? _message;
   bool _isError = false;
   bool _busy = false;
-
-  @override
-  void dispose() {
-    _input.dispose();
-    super.dispose();
-  }
-
-  Future<void> _paste() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    if (!mounted || data?.text == null) return;
-    _input.text = data!.text!;
-    setState(() {
-      _message = null;
-      _isError = false;
-    });
-  }
-
-  Future<void> _import() async {
-    if (_busy) return;
-    final raw = _input.text.trim();
-    if (raw.isEmpty) {
-      setState(() {
-        _message = 'Paste the JSON first.';
-        _isError = true;
-      });
-      return;
-    }
-    setState(() => _busy = true);
-    final db = ref.read(databaseProvider).requireValue;
-    final result = await importTransactionsJson(db, raw);
-    if (!mounted) return;
-
-    if (!result.ok) {
-      setState(() {
-        _busy = false;
-        _message = result.error;
-        _isError = true;
-      });
-      return;
-    }
-
-    ref.invalidate(transactionsProvider);
-    ref.invalidate(categoriesProvider);
-    HapticFeedback.mediumImpact();
-    setState(() {
-      _busy = false;
-      _isError = false;
-      _message = 'Imported ${result.imported} transactions.';
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -669,9 +564,120 @@ class _ImportSheetState extends ConsumerState<_ImportSheet> {
       ),
     );
   }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  Future<void> _import() async {
+    if (_busy) return;
+    final raw = _input.text.trim();
+    if (raw.isEmpty) {
+      setState(() {
+        _message = 'Paste the JSON first.';
+        _isError = true;
+      });
+      return;
+    }
+    setState(() => _busy = true);
+    final db = ref.read(databaseProvider).requireValue;
+    final result = await importTransactionsJson(db, raw);
+    if (!mounted) return;
+
+    if (!result.ok) {
+      setState(() {
+        _busy = false;
+        _message = result.error;
+        _isError = true;
+      });
+      return;
+    }
+
+    ref.invalidate(transactionsProvider);
+    ref.invalidate(categoriesProvider);
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _busy = false;
+      _isError = false;
+      _message = 'Imported ${result.imported} transactions.';
+    });
+  }
+
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted || data?.text == null) return;
+    _input.text = data!.text!;
+    setState(() {
+      _message = null;
+      _isError = false;
+    });
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  final IconData icon;
+
+  final String title;
+  final ZenColors colors;
+  final bool isDark;
+  final VoidCallback onTap;
+  const _MenuRow({
+    required this.icon,
+    required this.title,
+    required this.colors,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF1C1C1E)
+                    : const Color(0xFFF5F5F7),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: colors.border),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, size: 17, color: colors.text),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: ZType.body.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: colors.text,
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right, size: 16, color: colors.textTertiary),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SheetButton extends StatelessWidget {
+  final String label;
+
+  final Color background;
+  final Color foreground;
+  final Color? border;
+  final VoidCallback? onTap;
   const _SheetButton({
     required this.label,
     required this.background,
@@ -679,12 +685,6 @@ class _SheetButton extends StatelessWidget {
     required this.onTap,
     this.border,
   });
-
-  final String label;
-  final Color background;
-  final Color foreground;
-  final Color? border;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

@@ -6,9 +6,10 @@ import 'app_icon.dart';
 
 /// Port of `components/category-icon.tsx`.
 ///
-/// Brand/category artwork is rendered from the SVGs in `assets/icons/`, which
-/// were copied from the old `components/icons/*.tsx` files. Other keys fall back
-/// to a Material glyph, so no category renders blank.
+/// Brand/category artwork comes from two places: the SVGs in `assets/icons/`
+/// copied from the old `components/icons/*.tsx` files, and the line icons in
+/// `assets/icons/gen/` from the IconMCP library (MIT). Only an unknown key
+/// falls back to a Material glyph, so no category renders blank.
 class CategoryIcon extends StatelessWidget {
   const CategoryIcon({
     super.key,
@@ -21,92 +22,80 @@ class CategoryIcon extends StatelessWidget {
   final double size;
   final Color color;
 
-  static const Map<String, IconData> _icons = {
+  /// Keys drawn by the IconMCP library (https://iconmcp.com), fetched by
+  /// `tool/fetch_iconmcp_icons.py` into `assets/icons/gen/<key>.svg`. The file
+  /// is one ink colour, so the app tints it with the category colour.
+  static const Set<String> _mcpAssets = {
     // Income
-    'cash-outline': Icons.account_balance_wallet_outlined,
-    'salary-color': Icons.payments_outlined,
-    'wallet-outline': Icons.account_balance_wallet_outlined,
-    'laptop-outline': Icons.laptop_mac_outlined,
-    'desktop-outline': Icons.desktop_mac_outlined,
-    'freelance-color': Icons.work_outline,
-    'cloud-outline': Icons.cloud_outlined,
-    'briefcase-outline': Icons.business_center_outlined,
+    'cash-outline',
+    'wallet-outline',
+    'laptop-outline',
+    'desktop-outline',
+    'cloud-outline',
+    'briefcase-outline',
 
     // Transport
-    'transport-color': Icons.directions_bus_filled_outlined,
-    'bus-outline': Icons.directions_bus_outlined,
-    'car-outline': Icons.directions_car_outlined,
-    'train-outline': Icons.train_outlined,
-    'airplane-outline': Icons.flight_takeoff,
+    'bus-outline',
+    'car-outline',
+    'train-outline',
+    'airplane-outline',
 
     // Home / Rent
-    'home-outline': Icons.house_outlined,
-    'rent-color': Icons.home_work_outlined,
-    'house-color': Icons.cottage_outlined,
-    'sparkles-color': Icons.auto_awesome_outlined,
-    'construct-outline': Icons.build_outlined,
-    'hammer-outline': Icons.handyman_outlined,
+    'home-outline',
+    'construct-outline',
+    'hammer-outline',
 
     // Hygiene
-    'water-outline': Icons.water_drop_outlined,
+    'water-outline',
 
     // Charity
-    'charity-color': Icons.volunteer_activism_outlined,
-    'heart-outline': Icons.favorite_outline,
+    'heart-outline',
 
     // Food
-    'food-color': Icons.restaurant_outlined,
-    'fast-food-outline': Icons.lunch_dining_outlined,
-    'pizza-outline': Icons.local_pizza_outlined,
-    'cafe-outline': Icons.coffee_outlined,
+    'fast-food-outline',
+    'pizza-outline',
+    'cafe-outline',
 
     // Grocery / shopping
-    'grocery-color': Icons.shopping_basket_outlined,
-    'shopping-color': Icons.shopping_bag_outlined,
-    'cart-outline': Icons.shopping_cart_outlined,
-    'shirt-outline': Icons.checkroom_outlined,
-    'pricetag-outline': Icons.local_offer_outlined,
+    'cart-outline',
+    'shirt-outline',
+    'pricetag-outline',
 
     // Health
-    'health-color': Icons.favorite_border,
-    'medical-outline': Icons.medical_services_outlined,
-    'fitness-outline': Icons.monitor_heart_outlined,
-    'barbell-outline': Icons.fitness_center_outlined,
+    'medical-outline',
+    'fitness-outline',
+    'barbell-outline',
 
     // Education / entertainment
-    'school-outline': Icons.school_outlined,
-    'book-outline': Icons.menu_book_outlined,
-    'entertainment-color': Icons.sports_esports_outlined,
-    'game-controller-outline': Icons.sports_esports_outlined,
-    'film-outline': Icons.movie_outlined,
+    'school-outline',
+    'book-outline',
+    'game-controller-outline',
+    'film-outline',
 
     // Bills
-    'receipt-outline': Icons.receipt_long_outlined,
-    'card-outline': Icons.credit_card_outlined,
-    'list-outline': Icons.list_alt_outlined,
+    'receipt-outline',
+    'card-outline',
+    'list-outline',
 
     // Family & gifts
-    'family-color': Icons.people_outline,
-    'people-outline': Icons.people_outline,
-    'gift-outline': Icons.card_giftcard_outlined,
+    'people-outline',
+    'gift-outline',
 
     // Transfers
-    'swap-horizontal-outline': Icons.swap_horiz_rounded,
-    'repeat-outline': Icons.repeat_rounded,
+    'swap-horizontal-outline',
+    'repeat-outline',
 
     // Misc
-    'sparkles-outline': Icons.auto_awesome_outlined,
-    'diamond-outline': Icons.diamond_outlined,
-    'gadgets-color': Icons.headphones_outlined,
-    'headset-outline': Icons.headset_outlined,
-    'wifi-outline': Icons.wifi_rounded,
-    'flash-outline': Icons.bolt_outlined,
-    'help-circle-outline': Icons.help_outline_rounded,
-    'notifications-outline': Icons.notifications_none_rounded,
-    'shapes-outline': Icons.category_outlined,
-    'coins-outline': Icons.paid_outlined,
-    'hamburger-color': Icons.lunch_dining_outlined,
-    'tag-outline': Icons.sell_outlined,
+    'sparkles-outline',
+    'diamond-outline',
+    'headset-outline',
+    'wifi-outline',
+    'flash-outline',
+    'help-circle-outline',
+    'notifications-outline',
+    'shapes-outline',
+    'coins-outline',
+    'tag-outline',
   };
 
   /// Keys that have a real SVG asset extracted from the old `.tsx` icons.
@@ -190,11 +179,20 @@ class CategoryIcon extends StatelessWidget {
     if (key.startsWith('brand:')) {
       return BrandGlyph(name: key, size: size, color: color);
     }
-    return Icon(
-      _icons[key] ?? Icons.category_outlined,
-      size: size,
-      color: color,
-    );
+
+    // Line icons from the IconMCP library, tinted with the category colour.
+    if (_mcpAssets.contains(key)) {
+      return SvgPicture.asset(
+        'assets/icons/gen/$key.svg',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+      );
+    }
+
+    // Unknown key: keep a glyph so nothing renders blank.
+    return Icon(Icons.category_outlined, size: size, color: color);
   }
 }
 

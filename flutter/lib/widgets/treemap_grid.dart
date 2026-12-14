@@ -76,11 +76,7 @@ class TreemapGrid extends StatelessWidget {
                     top: rects[i].top,
                     width: rects[i].width,
                     height: rects[i].height,
-                    child: _Tile(
-                      cell: cells[i],
-                      isDark: isDark,
-                      colors: colors,
-                    ),
+                    child: _Tile(cell: cells[i], isDark: isDark),
                   ),
             ],
           );
@@ -200,11 +196,10 @@ class _Bounds {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.cell, required this.isDark, required this.colors});
+  const _Tile({required this.cell, required this.isDark});
 
   final TreemapCell cell;
   final bool isDark;
-  final ZenColors colors;
 
   @override
   Widget build(BuildContext context) {
@@ -253,7 +248,7 @@ class _Tile extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         letterSpacing: -0.2,
                         height: 1.2,
-                        color: colors.text,
+                        color: tileInk(isDark),
                       ),
                     ),
                     if (showPercent)
@@ -266,7 +261,7 @@ class _Tile extends StatelessWidget {
                           fontWeight: FontWeight.w500,
                           letterSpacing: -0.1,
                           height: 1.2,
-                          color: colors.text,
+                          color: tileInk(isDark),
                         ),
                       ),
                     if (showValue)
@@ -280,7 +275,7 @@ class _Tile extends StatelessWidget {
                           fontWeight: FontWeight.w400,
                           letterSpacing: -0.1,
                           height: 1.2,
-                          color: colors.textSecondary,
+                          color: tileInkSoft(isDark),
                         ),
                       ),
                   ],

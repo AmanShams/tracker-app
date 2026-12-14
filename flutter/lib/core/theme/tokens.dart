@@ -118,15 +118,25 @@ Color withOpacityHex(String? hex, double opacity) =>
 /// SubGrid reference: a pale tint at the top-left, a deeper tint at the
 /// bottom-right.
 LinearGradient categoryGradient(Color base, {bool isDark = false}) {
+  // Opaque tints. Light theme: near-white base. Dark theme: a slightly dark
+  // grey base, so the tile sits a little darker than the page but not black.
+  final canvas = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF7F7FA);
   return LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      base.withValues(alpha: isDark ? 0.16 : 0.10),
-      base.withValues(alpha: isDark ? 0.34 : 0.26),
+      Color.lerp(canvas, base, isDark ? 0.22 : 0.10)!,
+      Color.lerp(canvas, base, isDark ? 0.45 : 0.26)!,
     ],
   );
 }
+
+/// Ink for text drawn on top of [categoryGradient].
+Color tileInk(bool isDark) =>
+    isDark ? const Color(0xFFF2F2F7) : const Color(0xFF111111);
+
+Color tileInkSoft(bool isDark) =>
+    isDark ? const Color(0xFFA1A1A1) : const Color(0xFF6B6B70);
 
 /// Swatch gradient for the color picker: pale version of the color down to the
 /// color itself.

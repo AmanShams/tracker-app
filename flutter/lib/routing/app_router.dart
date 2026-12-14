@@ -23,23 +23,27 @@ class AppShell extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: colors.bg,
-      body: Stack(
-        children: [
-          shell,
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: GlassTabBar(
-              currentIndex: shell.currentIndex,
-              onSelect: (index) => shell.goBranch(
-                index,
-                initialLocation: index == shell.currentIndex,
+      extendBody: true,
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            shell,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: GlassTabBar(
+                currentIndex: shell.currentIndex,
+                onSelect: (index) => shell.goBranch(
+                  index,
+                  initialLocation: index == shell.currentIndex,
+                ),
+                onAdd: () => showAddTxSheet(context),
               ),
-              onAdd: () => showAddTxSheet(context),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -52,7 +56,9 @@ final appRouter = GoRouter(
       builder: (context, state, shell) => AppShell(shell: shell),
       branches: [
         StatefulShellBranch(
-          routes: [GoRoute(path: '/home', builder: (_, _) => const HomeScreen())],
+          routes: [
+            GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
+          ],
         ),
         StatefulShellBranch(
           routes: [
@@ -64,18 +70,12 @@ final appRouter = GoRouter(
         ),
         StatefulShellBranch(
           routes: [
-            GoRoute(
-              path: '/stats',
-              builder: (_, _) => const StatsScreen(),
-            ),
+            GoRoute(path: '/stats', builder: (_, _) => const StatsScreen()),
           ],
         ),
         StatefulShellBranch(
           routes: [
-            GoRoute(
-              path: '/profile',
-              builder: (_, _) => const ProfileScreen(),
-            ),
+            GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
           ],
         ),
       ],

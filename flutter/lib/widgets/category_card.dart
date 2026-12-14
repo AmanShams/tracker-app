@@ -40,7 +40,6 @@ class CategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colors = isDark ? ZenTheme.dark : ZenTheme.light;
 
     return GestureDetector(
       onLongPress: onLongPress,
@@ -76,7 +75,7 @@ class CategoryCard extends StatelessWidget {
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.2,
-                          color: colors.text,
+                          color: tileInk(isDark),
                         ),
                       ),
                       TextSpan(
@@ -86,7 +85,7 @@ class CategoryCard extends StatelessWidget {
                           fontSize: 9.5,
                           fontWeight: FontWeight.w500,
                           letterSpacing: -0.1,
-                          color: colors.textSecondary,
+                          color: tileInkSoft(isDark),
                         ),
                       ),
                     ],
@@ -96,7 +95,7 @@ class CategoryCard extends StatelessWidget {
             Center(
               child: CategoryIcon(
                 name: category.icon,
-                size: 36,
+                size: width * 0.42,
                 color: categoryColor(category.color),
               ),
             ),
@@ -117,7 +116,7 @@ class CategoryCard extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                     letterSpacing: -0.1,
                     height: 1.25,
-                    color: colors.text,
+                    color: tileInk(isDark),
                   ),
                 ),
               ),

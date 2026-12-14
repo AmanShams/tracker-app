@@ -79,7 +79,12 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     if (box == null || overlay == null) return;
     final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
     final top = origin.dy + box.size.height + 8;
-    final right = overlay.size.width - (origin.dx + box.size.width);
+    const width = 184.0;
+    final maxLeft = overlay.size.width - width - 8;
+    final left = (origin.dx + box.size.width - width).clamp(
+      8.0,
+      maxLeft < 8 ? 8.0 : maxLeft,
+    );
 
     await showGeneralDialog(
       context: context,
@@ -89,7 +94,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       transitionDuration: const Duration(milliseconds: 140),
       pageBuilder: (context, _, _) => _RangeMenu(
         top: top,
-        right: right < 12 ? 12 : right,
+        left: left,
         selected: _range,
         onPick: (range) {
           Navigator.of(context).pop();
@@ -233,13 +238,13 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 class _RangeMenu extends StatelessWidget {
   const _RangeMenu({
     required this.top,
-    required this.right,
+    required this.left,
     required this.selected,
     required this.onPick,
   });
 
   final double top;
-  final double right;
+  final double left;
   final _Range selected;
   final ValueChanged<_Range> onPick;
 
@@ -259,7 +264,7 @@ class _RangeMenu extends StatelessWidget {
             children: [
               Positioned(
                 top: top,
-                right: right,
+                left: left,
                 child: GestureDetector(
                   onTap: () {},
                   child: Container(
@@ -421,19 +426,23 @@ class _TreemapSection extends StatelessWidget {
             ],
           ),
         ),
-        TreemapGrid(
-          height: mapHeight,
-          gap: 3,
-          cells: [
-            for (final group in sorted)
-              TreemapCell(
-                label: group.name,
-                value: group.amount,
-                share: total <= 0 ? 0 : group.amount / total,
-                color: categoryColor(group.color),
-                icon: group.icon,
-              ),
-          ],
+        // Same 16 px side space as the title row.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TreemapGrid(
+            height: mapHeight,
+            gap: 4,
+            cells: [
+              for (final group in sorted)
+                TreemapCell(
+                  label: group.name,
+                  value: group.amount,
+                  share: total <= 0 ? 0 : group.amount / total,
+                  color: categoryColor(group.color),
+                  icon: group.icon,
+                ),
+            ],
+          ),
         ),
       ],
     );

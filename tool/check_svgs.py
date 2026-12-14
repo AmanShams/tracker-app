@@ -5,7 +5,7 @@ import os
 import xml.etree.ElementTree as ET
 
 folder = os.path.join("flutter", "assets", "icons")
-files = sorted(glob.glob(os.path.join(folder, "*.svg")))
+files = sorted(glob.glob(os.path.join(folder, "**", "*.svg"), recursive=True))
 bad = []
 for path in files:
     try:

@@ -18,14 +18,55 @@ const _labels = {
   TxFilter.income: 'Income',
 };
 
-/// Pills row. Watches only the filter state, never the transaction list.
-class FilterRow extends ConsumerWidget {
+/// Pills row with a search button. Tapping the button slides a search bar over
+/// the whole row. The bar holds the search field, the category filter icon and
+/// a cross that returns to the pills.
+class FilterRow extends ConsumerStatefulWidget {
   const FilterRow({super.key, required this.anchorKey});
 
   final GlobalKey anchorKey;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FilterRow> createState() => _FilterRowState();
+}
+
+class _FilterRowState extends ConsumerState<FilterRow>
+    with SingleTickerProviderStateMixin {
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focus = FocusNode();
+  late final AnimationController _slide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+  );
+
+  bool _open = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    _slide.dispose();
+    super.dispose();
+  }
+
+  void _openSearch() {
+    HapticFeedback.selectionClick();
+    setState(() => _open = true);
+    _slide.forward();
+    _focus.requestFocus();
+  }
+
+  void _closeSearch() {
+    _focus.unfocus();
+    _controller.clear();
+    ref.read(homeFilterProvider.notifier).setQuery('');
+    _slide.reverse().whenComplete(() {
+      if (mounted) setState(() => _open = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = isDark ? ZenTheme.dark : ZenTheme.light;
     final filter = ref.watch(homeFilterProvider);
@@ -33,75 +74,209 @@ class FilterRow extends ConsumerWidget {
 
     final activeBg = isDark ? const Color(0x38FFFFFF) : const Color(0x24111111);
     final rim = isDark ? const Color(0x29FFFFFF) : const Color(0x14111111);
+    final fieldBg = isDark ? const Color(0x14FFFFFF) : const Color(0x0A111111);
 
-    return Row(
-      children: [
-        for (final type in _filters) ...[
-          GestureDetector(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              ref.read(homeFilterProvider.notifier).setType(type);
-            },
-            child: Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0x14FFFFFF)
-                    : const Color(0x0A111111),
-                borderRadius: BorderRadius.circular(100),
-                border: Border.all(color: rim, width: 0.5),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return SizedBox(
+          height: 40,
+          child: Stack(
+            children: [
+              IgnorePointer(
+                ignoring: _open,
+                child: Opacity(
+                  opacity: _open ? 0 : 1,
+                  child: Row(
+                    children: [
+                      for (final type in _filters) ...[
+                        GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            ref.read(homeFilterProvider.notifier).setType(type);
+                          },
+                          child: Container(
+                            height: 40,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            decoration: BoxDecoration(
+                              color: fieldBg,
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(color: rim, width: 0.5),
+                            ),
+                            alignment: Alignment.center,
+                            child: Stack(
+                              children: [
+                                if (filter.type == type)
+                                  Positioned.fill(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: activeBg,
+                                        borderRadius: BorderRadius.circular(
+                                          100,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                Text(
+                                  _labels[type]!,
+                                  style:
+                                      (filter.type == type
+                                              ? ZType.filterActive
+                                              : ZType.filterInactive)
+                                          .copyWith(
+                                            color: filter.type == type
+                                                ? colors.text
+                                                : colors.textSecondary,
+                                          ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (names.isNotEmpty)
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: SizedBox(
+                              key: widget.anchorKey,
+                              width: 40,
+                              height: 40,
+                              child: GlassIconButton(
+                                name: AppIconName.search,
+                                size: 40,
+                                iconSize: 18,
+                                active: filter.isSearchActive,
+                                accessibilityLabel: 'Search transactions',
+                                onTap: _openSearch,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-              alignment: Alignment.center,
-              child: Stack(
-                children: [
-                  if (filter.type == type)
-                    Positioned.fill(
-                      child: DecoratedBox(
+              if (_open)
+                Positioned.fill(
+                  child: ClipRect(
+                    child: AnimatedBuilder(
+                      animation: _slide,
+                      builder: (context, child) => Stack(
+                        children: [
+                          Positioned(
+                            left: (1 - _slide.value) * width,
+                            right: 0,
+                            top: 0,
+                            bottom: 0,
+                            child: child!,
+                          ),
+                        ],
+                      ),
+                      child: Container(
+                        height: 40,
+                        padding: const EdgeInsets.only(left: 13, right: 3),
                         decoration: BoxDecoration(
-                          color: activeBg,
+                          color: fieldBg,
                           borderRadius: BorderRadius.circular(100),
+                          border: Border.all(color: rim, width: 0.5),
+                        ),
+                        child: Row(
+                          children: [
+                            AppIcon(
+                              name: AppIconName.search,
+                              size: 15,
+                              color: colors.textTertiary,
+                              strokeWidth: 1.4,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: TextField(
+                                controller: _controller,
+                                focusNode: _focus,
+                                onChanged: ref
+                                    .read(homeFilterProvider.notifier)
+                                    .setQuery,
+                                textInputAction: TextInputAction.search,
+                                cursorColor: colors.text,
+                                cursorWidth: 1.6,
+                                cursorRadius: const Radius.circular(2),
+                                style: TextStyle(
+                                  fontFamily: ZType.family,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w400,
+                                  letterSpacing: -0.1,
+                                  color: colors.text,
+                                ),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  isCollapsed: true,
+                                  border: InputBorder.none,
+                                  contentPadding: EdgeInsets.zero,
+                                  hintText: 'Search transactions',
+                                  hintStyle: TextStyle(
+                                    fontFamily: ZType.family,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w400,
+                                    letterSpacing: -0.1,
+                                    color: colors.textTertiary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                showCategoryFilter(
+                                  context,
+                                  ref,
+                                  widget.anchorKey,
+                                );
+                              },
+                              child: SizedBox(
+                                width: 32,
+                                height: 32,
+                                child: Center(
+                                  child: AppIcon(
+                                    name: AppIconName.tag,
+                                    size: 17,
+                                    color: filter.isCategoryFilterActive
+                                        ? colors.primary
+                                        : colors.textSecondary,
+                                    strokeWidth: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: _closeSearch,
+                              child: SizedBox(
+                                width: 32,
+                                height: 32,
+                                child: Center(
+                                  child: AppIcon(
+                                    name: AppIconName.close,
+                                    size: 15,
+                                    color: colors.textSecondary,
+                                    strokeWidth: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  Text(
-                    _labels[type]!,
-                    style:
-                        (filter.type == type
-                                ? ZType.filterActive
-                                : ZType.filterInactive)
-                            .copyWith(
-                              color: filter.type == type
-                                  ? colors.text
-                                  : colors.textSecondary,
-                            ),
                   ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-        if (names.isNotEmpty)
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: SizedBox(
-                key: anchorKey,
-                width: 40,
-                height: 40,
-                child: GlassIconButton(
-                  name: AppIconName.filter,
-                  size: 40,
-                  iconSize: 18,
-                  active: filter.isCategoryFilterActive,
-                  accessibilityLabel: 'Filter categories',
-                  onTap: () => showCategoryFilter(context, ref, anchorKey),
                 ),
-              ),
-            ),
+            ],
           ),
-      ],
+        );
+      },
     );
   }
 }

@@ -10,18 +10,27 @@ class HomeFilter {
   const HomeFilter({
     this.type = TxFilter.all,
     this.hiddenCategories = const {},
+    this.query = '',
   });
 
   final TxFilter type;
   final Set<String> hiddenCategories;
 
-  bool get isCategoryFilterActive => hiddenCategories.isNotEmpty;
+  /// Search text from the Home search bar.
+  final String query;
 
-  HomeFilter copyWith({TxFilter? type, Set<String>? hiddenCategories}) =>
-      HomeFilter(
-        type: type ?? this.type,
-        hiddenCategories: hiddenCategories ?? this.hiddenCategories,
-      );
+  bool get isCategoryFilterActive => hiddenCategories.isNotEmpty;
+  bool get isSearchActive => query.trim().isNotEmpty;
+
+  HomeFilter copyWith({
+    TxFilter? type,
+    Set<String>? hiddenCategories,
+    String? query,
+  }) => HomeFilter(
+    type: type ?? this.type,
+    hiddenCategories: hiddenCategories ?? this.hiddenCategories,
+    query: query ?? this.query,
+  );
 }
 
 class HomeFilterNotifier extends Notifier<HomeFilter> {
@@ -37,6 +46,8 @@ class HomeFilterNotifier extends Notifier<HomeFilter> {
   }
 
   void clearCategories() => state = state.copyWith(hiddenCategories: const {});
+
+  void setQuery(String query) => state = state.copyWith(query: query);
 }
 
 final homeFilterProvider = NotifierProvider<HomeFilterNotifier, HomeFilter>(
@@ -109,8 +120,14 @@ final homeRowsProvider = Provider<List<HomeRow>>((ref) {
   final filter = ref.watch(homeFilterProvider);
   final running = ref.watch(runningBalanceProvider);
 
+  final query = filter.query.trim().toLowerCase();
+
   final filtered = txs.where((tx) {
     if (filter.hiddenCategories.contains(tx.categoryName)) return false;
+    if (query.isNotEmpty) {
+      final hay = '${tx.name} ${tx.notes} ${tx.categoryName}'.toLowerCase();
+      if (!hay.contains(query)) return false;
+    }
     switch (filter.type) {
       case TxFilter.all:
         return true;

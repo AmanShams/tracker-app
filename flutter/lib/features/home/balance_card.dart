@@ -10,6 +10,36 @@ import '../../widgets/category_icon.dart';
 import '../../widgets/sparkline.dart';
 import 'home_state.dart';
 
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// Scheduled rows use the category glyph, pending rows use a color dot.
+Widget? scheduledPrefix(Transaction tx, String prefix, ZenColors colors) {
+  if (prefix.isEmpty) return null;
+  return Padding(
+    padding: const EdgeInsets.only(right: 2),
+    child: CategoryIcon(
+      name: tx.categoryIcon,
+      size: 11,
+      color: hexColor(tx.categoryColor),
+    ),
+  );
+}
+
+String _monthLabel(DateTime date) => _monthNames[date.month - 1];
+
 /// Port of the old `BalanceCard` in `app/(tabs)/index.tsx`.
 class BalanceCard extends ConsumerStatefulWidget {
   const BalanceCard({super.key});
@@ -91,7 +121,7 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Total Balance',
+                          'Total',
                           style: ZType.balanceCardLabel.copyWith(
                             color: colors.textSecondary,
                           ),
@@ -267,135 +297,17 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
   }
 }
 
-const _monthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-String _monthLabel(DateTime date) => _monthNames[date.month - 1];
-
-/// Two 6-month bar charts side by side in the free space of the total row.
-class _MonthGraphs extends StatelessWidget {
-  const _MonthGraphs({
-    required this.income,
-    required this.expense,
-    required this.colors,
-  });
-
-  final List<double> income;
-  final List<double> expense;
-  final ZenColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          // Both lines share one box and one scale, so they run in parallel.
-          DualLineChart(
-            first: income,
-            second: expense,
-            firstColor: colors.green,
-            secondColor: colors.red,
-            width: 104,
-            height: 40,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MoneyCard extends StatelessWidget {
-  const _MoneyCard({
-    required this.title,
-    required this.value,
-    required this.delta,
-    required this.accent,
-    required this.bars,
-    required this.background,
-    required this.border,
-    required this.colors,
-  });
-
-  final String title;
-  final String value;
-  final String delta;
-  final Color accent;
-  final List<double> bars;
-  final Color background;
-  final Color border;
-  final ZenColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: border, width: 0.5),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: ZType.moneyTitle.copyWith(color: colors.textSecondary),
-                ),
-                const SizedBox(height: 10),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    style: ZType.moneyValue.copyWith(color: colors.text),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  delta,
-                  style: ZType.moneyDelta.copyWith(color: accent),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          IgnorePointer(
-            child: MiniBars(
-              values: bars,
-              color: accent,
-              width: 42,
-              height: 40,
-              barWidth: 4,
-              gap: 3,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Breakdown extends StatelessWidget {
+  final ZenColors colors;
+
+  final String symbol;
+  final List<Transaction> pendingIncomeTxs;
+  final List<Transaction> pendingExpenseTxs;
+  final List<Transaction> scheduledIncomeTxs;
+  final List<Transaction> scheduledExpenseTxs;
+  final double pendingIncome;
+  final double pendingExpenses;
+  final double projected;
   const _Breakdown({
     required this.colors,
     required this.symbol,
@@ -407,16 +319,6 @@ class _Breakdown extends StatelessWidget {
     required this.pendingExpenses,
     required this.projected,
   });
-
-  final ZenColors colors;
-  final String symbol;
-  final List<Transaction> pendingIncomeTxs;
-  final List<Transaction> pendingExpenseTxs;
-  final List<Transaction> scheduledIncomeTxs;
-  final List<Transaction> scheduledExpenseTxs;
-  final double pendingIncome;
-  final double pendingExpenses;
-  final double projected;
 
   bool get _isEmpty =>
       pendingIncomeTxs.isEmpty &&
@@ -600,15 +502,113 @@ class _Breakdown extends StatelessWidget {
   }
 }
 
-/// Scheduled rows use the category glyph, pending rows use a color dot.
-Widget? scheduledPrefix(Transaction tx, String prefix, ZenColors colors) {
-  if (prefix.isEmpty) return null;
-  return Padding(
-    padding: const EdgeInsets.only(right: 2),
-    child: CategoryIcon(
-      name: tx.categoryIcon,
-      size: 11,
-      color: hexColor(tx.categoryColor),
-    ),
-  );
+class _MoneyCard extends StatelessWidget {
+  final String title;
+
+  final String value;
+  final String delta;
+  final Color accent;
+  final List<double> bars;
+  final Color background;
+  final Color border;
+  final ZenColors colors;
+  const _MoneyCard({
+    required this.title,
+    required this.value,
+    required this.delta,
+    required this.accent,
+    required this.bars,
+    required this.background,
+    required this.border,
+    required this.colors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border, width: 0.5),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: ZType.moneyTitle.copyWith(color: colors.textSecondary),
+                ),
+                const SizedBox(height: 10),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    style: ZType.moneyValue.copyWith(color: colors.text),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  delta,
+                  style: ZType.moneyDelta.copyWith(color: accent),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          IgnorePointer(
+            child: MiniBars(
+              values: bars,
+              color: accent,
+              width: 42,
+              height: 40,
+              barWidth: 4,
+              gap: 3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Two 6-month bar charts side by side in the free space of the total row.
+class _MonthGraphs extends StatelessWidget {
+  final List<double> income;
+
+  final List<double> expense;
+  final ZenColors colors;
+  const _MonthGraphs({
+    required this.income,
+    required this.expense,
+    required this.colors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // Both lines share one box and one scale, so they run in parallel.
+          DualLineChart(
+            first: income,
+            second: expense,
+            firstColor: colors.green,
+            secondColor: colors.red,
+            width: 104,
+            height: 40,
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -36,9 +37,12 @@ Future<void> showGlassMenu(
 
   final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
   final anchorTop = origin.dy + box.size.height + 8;
-  final anchorRight = overlay.size.width - (origin.dx + box.size.width);
   final spaceBelow = overlay.size.height - anchorTop - 16;
-  final height = maxHeight < spaceBelow ? maxHeight : spaceBelow;
+  final height = math.min<double>(maxHeight, math.max<double>(spaceBelow, 120));
+
+  // Right edge of the panel under the button, kept inside the screen.
+  final maxLeft = math.max(8.0, overlay.size.width - width - 8);
+  final left = (origin.dx + box.size.width - width).clamp(8.0, maxLeft).toDouble();
 
   await showGeneralDialog(
     context: context,
@@ -48,7 +52,7 @@ Future<void> showGlassMenu(
     transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (context, _, _) => _GlassMenuOverlay(
       anchorTop: anchorTop,
-      anchorRight: anchorRight < 12 ? 12 : anchorRight,
+      left: left,
       width: width,
       height: height,
       items: items,
@@ -66,7 +70,7 @@ Future<void> showGlassMenu(
 class _GlassMenuOverlay extends StatelessWidget {
   const _GlassMenuOverlay({
     required this.anchorTop,
-    required this.anchorRight,
+    required this.left,
     required this.width,
     required this.height,
     required this.items,
@@ -75,7 +79,7 @@ class _GlassMenuOverlay extends StatelessWidget {
   });
 
   final double anchorTop;
-  final double anchorRight;
+  final double left;
   final double width;
   final double height;
   final List<GlassMenuItem> items;
@@ -98,7 +102,7 @@ class _GlassMenuOverlay extends StatelessWidget {
             children: [
               Positioned(
                 top: anchorTop,
-                right: anchorRight,
+                left: left,
                 child: GestureDetector(
                   onTap: () {},
                   child: Container(
