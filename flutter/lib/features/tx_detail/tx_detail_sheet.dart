@@ -7,7 +7,6 @@ import '../../core/format/money.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/typography.dart';
 import '../../models/transaction.dart';
-import '../../models/wallet.dart';
 import '../../state/providers.dart';
 import '../../widgets/category_icon.dart';
 import '../../widgets/zen_bottom_sheet.dart';
@@ -18,6 +17,7 @@ Future<void> showTxDetailSheet(BuildContext context, String txId) {
   return ZenBottomSheet.show(
     context,
     heightRatio: 0.84,
+    fitContent: true,
     child: TxDetailSheet(txId: txId),
   );
 }
@@ -61,15 +61,6 @@ class TxDetailSheet extends ConsumerWidget {
       );
     }
 
-    final wallets = ref.watch(walletsProvider).value ?? const <Wallet>[];
-    Wallet? wallet;
-    for (final item in wallets) {
-      if (item.id == tx.walletId) {
-        wallet = item;
-        break;
-      }
-    }
-
     final isIncome = tx.isIncome;
     final statusColor = _statusColor(tx.status, colors);
     final statusLabel = _statusLabel(tx.status);
@@ -99,6 +90,7 @@ class TxDetailSheet extends ConsumerWidget {
     final glassRim = isDark ? const Color(0x29FFFFFF) : const Color(0x14111111);
 
     return ListView(
+      shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
       physics: const BouncingScrollPhysics(),
       children: [
@@ -261,29 +253,6 @@ class TxDetailSheet extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        _PillRow(
-          label: 'Category',
-          colors: colors,
-          leading: Icon(
-            Icons.sell_outlined,
-            size: 14,
-            color: colors.textTertiary,
-          ),
-          dot: iconColor,
-          value: tx.categoryName,
-        ),
-        const SizedBox(height: 10),
-        _PillRow(
-          label: 'Wallet',
-          colors: colors,
-          leading: Icon(
-            Icons.account_balance_wallet_outlined,
-            size: 14,
-            color: colors.textTertiary,
-          ),
-          value: wallet?.name ?? 'Main Account',
-        ),
       ],
     );
   }
@@ -373,81 +342,4 @@ class _Divider extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Container(height: 0.5, color: colors.separator);
-}
-
-class _PillRow extends StatelessWidget {
-  const _PillRow({
-    required this.label,
-    required this.colors,
-    required this.leading,
-    required this.value,
-    this.dot,
-  });
-
-  final String label;
-  final ZenColors colors;
-  final Widget leading;
-  final String value;
-  final Color? dot;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 54,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border, width: 0.5),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: ZType.family,
-              fontSize: 13,
-              color: colors.textSecondary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                leading,
-                const SizedBox(width: 7),
-                if (dot != null) ...[
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: dot,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                ],
-                Flexible(
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: ZType.family,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: -0.2,
-                      color: colors.text,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

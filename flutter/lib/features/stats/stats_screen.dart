@@ -204,25 +204,56 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   );
                 }
 
-                return ListView(
-                  padding: const EdgeInsets.only(bottom: 150),
-                  children: [
-                    _TreemapSection(
-                      title: 'Expense',
-                      txs: expense,
-                      symbol: symbol,
-                      colors: colors,
-                      mapHeight: 320,
-                    ),
-                    const SizedBox(height: 20),
-                    _TreemapSection(
-                      title: 'Income',
-                      txs: income,
-                      symbol: symbol,
-                      colors: colors,
-                      mapHeight: 240,
-                    ),
-                  ],
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    const headerAndGap = 32.0 * 2 + 20;
+                    const bottomClearance = 90.0;
+                    final mapsTotal =
+                        constraints.maxHeight -
+                        headerAndGap -
+                        bottomClearance;
+                    if (mapsTotal < 220) {
+                      return ListView(
+                        padding: const EdgeInsets.only(bottom: 90),
+                        children: [
+                          _TreemapSection(
+                            title: 'Expense',
+                            txs: expense,
+                            symbol: symbol,
+                            colors: colors,
+                            mapHeight: 320,
+                          ),
+                          const SizedBox(height: 20),
+                          _TreemapSection(
+                            title: 'Income',
+                            txs: income,
+                            symbol: symbol,
+                            colors: colors,
+                            mapHeight: 240,
+                          ),
+                        ],
+                      );
+                    }
+                    return Column(
+                      children: [
+                        _TreemapSection(
+                          title: 'Expense',
+                          txs: expense,
+                          symbol: symbol,
+                          colors: colors,
+                          mapHeight: mapsTotal * 4 / 7,
+                        ),
+                        const SizedBox(height: 20),
+                        _TreemapSection(
+                          title: 'Income',
+                          txs: income,
+                          symbol: symbol,
+                          colors: colors,
+                          mapHeight: mapsTotal * 3 / 7,
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
             ),

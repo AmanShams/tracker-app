@@ -72,7 +72,8 @@ class _FilterRowState extends ConsumerState<FilterRow>
     final filter = ref.watch(homeFilterProvider);
     final names = ref.watch(homeCategoryNamesProvider);
 
-    final activeBg = isDark ? const Color(0x38FFFFFF) : const Color(0x24111111);
+    final activeBg = isDark ? const Color(0x30FFFFFF) : const Color(0x24111111);
+    final activeRim = isDark ? const Color(0x3DFFFFFF) : const Color(0x1F111111);
     final rim = isDark ? const Color(0x29FFFFFF) : const Color(0x14111111);
     final fieldBg = isDark ? const Color(0x14FFFFFF) : const Color(0x0A111111);
 
@@ -99,37 +100,25 @@ class _FilterRowState extends ConsumerState<FilterRow>
                             height: 40,
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             decoration: BoxDecoration(
-                              color: fieldBg,
+                              color: filter.type == type ? activeBg : fieldBg,
                               borderRadius: BorderRadius.circular(100),
-                              border: Border.all(color: rim, width: 0.5),
+                              border: Border.all(
+                                color: filter.type == type ? activeRim : rim,
+                                width: 0.5,
+                              ),
                             ),
                             alignment: Alignment.center,
-                            child: Stack(
-                              children: [
-                                if (filter.type == type)
-                                  Positioned.fill(
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: activeBg,
-                                        borderRadius: BorderRadius.circular(
-                                          100,
-                                        ),
+                            child: Text(
+                              _labels[type]!,
+                              style:
+                                  (filter.type == type
+                                          ? ZType.filterActive
+                                          : ZType.filterInactive)
+                                      .copyWith(
+                                        color: filter.type == type
+                                            ? colors.text
+                                            : colors.textSecondary,
                                       ),
-                                    ),
-                                  ),
-                                Text(
-                                  _labels[type]!,
-                                  style:
-                                      (filter.type == type
-                                              ? ZType.filterActive
-                                              : ZType.filterInactive)
-                                          .copyWith(
-                                            color: filter.type == type
-                                                ? colors.text
-                                                : colors.textSecondary,
-                                          ),
-                                ),
-                              ],
                             ),
                           ),
                         ),

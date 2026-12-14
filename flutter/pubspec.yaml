@@ -36,6 +36,7 @@ flutter:
     - assets/audio/
     - assets/images/
     - assets/icons/
+    - assets/icons/gen/
   fonts:
     - family: Inter
       fonts:

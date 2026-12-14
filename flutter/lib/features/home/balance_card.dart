@@ -136,13 +136,6 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                             textBaseline: TextBaseline.alphabetic,
                             children: [
                               Text(
-                                '$symbol :',
-                                style: ZType.balanceCurrency.copyWith(
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
                                 '${balance < 0 ? '-' : ''}${hasDot ? grouped(int.parse(balanceStr.substring(0, dotIdx))) : '0'}',
                                 style: ZType.balanceInteger.copyWith(
                                   color: colors.text,
@@ -151,6 +144,13 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                               Text(
                                 '.${hasDot ? balanceStr.substring(dotIdx + 1) : '00'}',
                                 style: ZType.balanceDecimal.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                symbol,
+                                style: ZType.balanceCurrency.copyWith(
                                   color: colors.textSecondary,
                                 ),
                               ),

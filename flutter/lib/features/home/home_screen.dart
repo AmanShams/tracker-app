@@ -200,13 +200,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           textBaseline: TextBaseline.alphabetic,
                           children: [
                             Text(
-                              '$symbol :',
-                              style: ZType.balanceCurrency.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
                               '${negative ? '-' : ''}$integerPart',
                               style: ZType.balanceInteger.copyWith(
                                 color: negative ? colors.red : colors.text,
@@ -218,6 +211,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 color: negative
                                     ? colors.red
                                     : colors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              symbol,
+                              style: ZType.balanceCurrency.copyWith(
+                                color: colors.textSecondary,
                               ),
                             ),
                           ],

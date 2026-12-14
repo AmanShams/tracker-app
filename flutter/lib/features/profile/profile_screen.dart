@@ -78,14 +78,16 @@ class ProfileScreen extends ConsumerWidget {
                 child: Container(
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: colors.accent.withValues(alpha: 0.12),
+                    color: isDark
+                        ? const Color(0x14FFFFFF)
+                        : const Color(0x0A111111),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Text(
                     'AD',
                     style: ZType.headingMedium.copyWith(
                       fontSize: 17,
-                      color: colors.accent,
+                      color: colors.text,
                     ),
                   ),
                 ),
@@ -113,25 +115,6 @@ class ProfileScreen extends ConsumerWidget {
                           currency: selectedCurrency,
                           colors: colors,
                           isDark: isDark,
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          height: 26,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: colors.accent.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          child: Text(
-                            'Premium Plan',
-                            style: ZType.caption.copyWith(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.1,
-                              color: colors.accent,
-                            ),
-                          ),
                         ),
                       ],
                     ),

@@ -12,6 +12,7 @@ class ZenBottomSheet extends StatefulWidget {
     required this.onClose,
     this.heightRatio = 0.86,
     this.backgroundColor,
+    this.fitContent = false,
   });
 
   final Widget child;
@@ -19,11 +20,16 @@ class ZenBottomSheet extends StatefulWidget {
   final double heightRatio;
   final Color? backgroundColor;
 
+  /// When true, the sheet is as tall as its child (up to [heightRatio] of the
+  /// screen) instead of always taking [heightRatio] of the screen.
+  final bool fitContent;
+
   static Future<void> show(
     BuildContext context, {
     required Widget child,
     double heightRatio = 0.86,
     Color? backgroundColor,
+    bool fitContent = false,
   }) {
     return showGeneralDialog(
       context: context,
@@ -33,6 +39,7 @@ class ZenBottomSheet extends StatefulWidget {
       pageBuilder: (context, _, _) => ZenBottomSheet(
         heightRatio: heightRatio,
         backgroundColor: backgroundColor,
+        fitContent: fitContent,
         onClose: () => Navigator.of(context).pop(),
         child: child,
       ),
@@ -120,7 +127,10 @@ class _ZenBottomSheetState extends State<ZenBottomSheet>
                     }
                   },
                   child: Container(
-                    height: sheetHeight,
+                    height: widget.fitContent ? null : sheetHeight,
+                    constraints: widget.fitContent
+                        ? BoxConstraints(maxHeight: sheetHeight)
+                        : null,
                     decoration: BoxDecoration(
                       color: widget.backgroundColor ?? colors.bg,
                       borderRadius: const BorderRadius.vertical(
@@ -139,6 +149,9 @@ class _ZenBottomSheetState extends State<ZenBottomSheet>
                         top: Radius.circular(28),
                       ),
                       child: Column(
+                        mainAxisSize: widget.fitContent
+                            ? MainAxisSize.min
+                            : MainAxisSize.max,
                         children: [
                           Padding(
                             padding: const EdgeInsets.only(top: 10, bottom: 6),
@@ -153,12 +166,20 @@ class _ZenBottomSheetState extends State<ZenBottomSheet>
                               ),
                             ),
                           ),
-                          Expanded(
-                            child: Material(
-                              type: MaterialType.transparency,
-                              child: widget.child,
+                          if (widget.fitContent)
+                            Flexible(
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: widget.child,
+                              ),
+                            )
+                          else
+                            Expanded(
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: widget.child,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),
