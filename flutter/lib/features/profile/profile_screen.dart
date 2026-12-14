@@ -9,6 +9,7 @@ import '../../data/json_transfer.dart';
 import '../../models/transaction.dart';
 import '../../state/providers.dart';
 import '../../widgets/app_icon.dart';
+import '../../widgets/glass_menu.dart';
 import '../../widgets/main_header.dart';
 import '../../widgets/zen_bottom_sheet.dart';
 
@@ -92,13 +93,6 @@ class ProfileScreen extends ConsumerWidget {
                           currency: selectedCurrency,
                           colors: colors,
                           isDark: isDark,
-                          onChange: (newCurr) {
-                            if (newCurr != null) {
-                              ref
-                                  .read(currencyCodeProvider.notifier)
-                                  .set(newCurr);
-                            }
-                          },
                         ),
                         const SizedBox(width: 8),
                         Container(
@@ -282,32 +276,52 @@ class _AppearanceCard extends ConsumerWidget {
   }
 }
 
-/// Small currency pill. Tapping it opens a short menu.
-class _CurrencyPill extends StatelessWidget {
+/// Small currency pill. Tapping it opens the glass dropdown.
+class _CurrencyPill extends ConsumerStatefulWidget {
   const _CurrencyPill({
     required this.currency,
     required this.colors,
     required this.isDark,
-    required this.onChange,
   });
 
   final String currency;
   final ZenColors colors;
   final bool isDark;
-  final void Function(String?) onChange;
+
+  @override
+  ConsumerState<_CurrencyPill> createState() => _CurrencyPillState();
+}
+
+class _CurrencyPillState extends ConsumerState<_CurrencyPill> {
+  final GlobalKey _anchor = GlobalKey();
+
+  void _open() {
+    HapticFeedback.selectionClick();
+    showGlassMenu(
+      context,
+      anchorKey: _anchor,
+      selected: widget.currency,
+      items: [
+        for (final entry in kCurrencySymbols.entries)
+          GlassMenuItem(
+            value: entry.key,
+            label: entry.key,
+            trailing: entry.value,
+          ),
+      ],
+      onPick: (code) => ref.read(currencyCodeProvider.notifier).set(code),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<String>(
-      tooltip: 'Change currency',
-      padding: EdgeInsets.zero,
-      position: PopupMenuPosition.under,
-      onSelected: onChange,
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'INR', child: Text('INR')),
-        PopupMenuItem(value: 'USD', child: Text('USD')),
-        PopupMenuItem(value: 'EUR', child: Text('EUR')),
-      ],
+    final colors = widget.colors;
+    final isDark = widget.isDark;
+    final symbol = kCurrencySymbols[widget.currency] ?? 'Rs';
+
+    return GestureDetector(
+      key: _anchor,
+      onTap: _open,
       child: Container(
         height: 26,
         padding: const EdgeInsets.only(left: 10, right: 6),
@@ -323,7 +337,7 @@ class _CurrencyPill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              currency,
+              '${widget.currency} · $symbol',
               style: ZType.caption.copyWith(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,

@@ -47,9 +47,15 @@ class TxDetailSheet extends ConsumerWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('Transaction not found', style: ZType.headingMedium.copyWith(color: colors.text)),
+            Text(
+              'Transaction not found',
+              style: ZType.headingMedium.copyWith(color: colors.text),
+            ),
             const SizedBox(height: 4),
-            Text('It may have been deleted.', style: ZType.bodySmall.copyWith(color: colors.textSecondary)),
+            Text(
+              'It may have been deleted.',
+              style: ZType.bodySmall.copyWith(color: colors.textSecondary),
+            ),
           ],
         ),
       );
@@ -67,15 +73,27 @@ class TxDetailSheet extends ConsumerWidget {
     final isIncome = tx.isIncome;
     final statusColor = _statusColor(tx.status, colors);
     final statusLabel = _statusLabel(tx.status);
-    final canComplete = tx.status == TransactionStatus.pending || tx.status == TransactionStatus.scheduled;
-    final iconColor = tx.categoryColor.isEmpty ? colors.accent : categoryColor(tx.categoryColor);
-    final amountLabel = signedAmount(tx.amount, isIncome: isIncome);
+    final canComplete =
+        tx.status == TransactionStatus.pending ||
+        tx.status == TransactionStatus.scheduled;
+    final iconColor = tx.categoryColor.isEmpty
+        ? colors.accent
+        : categoryColor(tx.categoryColor);
+    final amountLabel = signedAmount(
+      tx.amount,
+      isIncome: isIncome,
+      symbol: ref.watch(currencySymbolProvider),
+    );
 
     final dateSource = tx.status == TransactionStatus.scheduled
         ? ((tx.scheduledDate ?? '').isEmpty ? tx.date : tx.scheduledDate!)
         : tx.date;
-    final days = tx.status == TransactionStatus.scheduled ? daysUntil(dateSource) : null;
-    final suffix = (days != null && days >= 0) ? ' (in $days ${days == 1 ? 'day' : 'days'})' : '';
+    final days = tx.status == TransactionStatus.scheduled
+        ? daysUntil(dateSource)
+        : null;
+    final suffix = (days != null && days >= 0)
+        ? ' (in $days ${days == 1 ? 'day' : 'days'})'
+        : '';
 
     final glassBg = isDark ? const Color(0x1AFFFFFF) : const Color(0x12111111);
     final glassRim = isDark ? const Color(0x29FFFFFF) : const Color(0x14111111);
@@ -91,11 +109,16 @@ class TxDetailSheet extends ConsumerWidget {
               onTap: canComplete
                   ? () {
                       HapticFeedback.selectionClick();
-                      ref.read(transactionsProvider.notifier).markCompleted(tx!.id);
+                      ref
+                          .read(transactionsProvider.notifier)
+                          .markCompleted(tx!.id);
                     }
                   : null,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
@@ -106,19 +129,29 @@ class TxDetailSheet extends ConsumerWidget {
                     Container(
                       width: 7,
                       height: 7,
-                      decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: 6),
-                    Text(statusLabel, style: TextStyle(
-                      fontFamily: ZType.family,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.1,
-                      color: statusColor,
-                    )),
+                    Text(
+                      statusLabel,
+                      style: TextStyle(
+                        fontFamily: ZType.family,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.1,
+                        color: statusColor,
+                      ),
+                    ),
                     if (canComplete) ...[
                       const SizedBox(width: 6),
-                      Icon(Icons.keyboard_arrow_down, size: 12, color: statusColor),
+                      Icon(
+                        Icons.keyboard_arrow_down,
+                        size: 12,
+                        color: statusColor,
+                      ),
                     ],
                   ],
                 ),
@@ -138,13 +171,16 @@ class TxDetailSheet extends ConsumerWidget {
                   border: Border.all(color: glassRim, width: 0.5),
                 ),
                 alignment: Alignment.center,
-                child: Text('Edit', style: TextStyle(
-                  fontFamily: ZType.family,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                  color: colors.text,
-                )),
+                child: Text(
+                  'Edit',
+                  style: TextStyle(
+                    fontFamily: ZType.family,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                    color: colors.text,
+                  ),
+                ),
               ),
             ),
           ],
@@ -160,7 +196,11 @@ class TxDetailSheet extends ConsumerWidget {
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
-              child: CategoryIcon(name: tx.categoryIcon, size: 40, color: iconColor),
+              child: CategoryIcon(
+                name: tx.categoryIcon,
+                size: 40,
+                color: iconColor,
+              ),
             ),
             const SizedBox(height: 14),
             Text(
@@ -179,7 +219,11 @@ class TxDetailSheet extends ConsumerWidget {
               tx.categoryName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ZType.bodySmall.copyWith(fontSize: 14, letterSpacing: -0.2, color: colors.textSecondary),
+              style: ZType.bodySmall.copyWith(
+                fontSize: 14,
+                letterSpacing: -0.2,
+                color: colors.textSecondary,
+              ),
             ),
           ],
         ),
@@ -205,7 +249,11 @@ class TxDetailSheet extends ConsumerWidget {
                 colors: colors,
               ),
               _Divider(colors: colors),
-              _InfoRow(label: 'Type', value: isIncome ? 'Income' : 'Expense', colors: colors),
+              _InfoRow(
+                label: 'Type',
+                value: isIncome ? 'Income' : 'Expense',
+                colors: colors,
+              ),
               if (tx.notes.isNotEmpty) ...[
                 _Divider(colors: colors),
                 _InfoRow(label: 'Notes', value: tx.notes, colors: colors),
@@ -217,7 +265,11 @@ class TxDetailSheet extends ConsumerWidget {
         _PillRow(
           label: 'Category',
           colors: colors,
-          leading: Icon(Icons.sell_outlined, size: 14, color: colors.textTertiary),
+          leading: Icon(
+            Icons.sell_outlined,
+            size: 14,
+            color: colors.textTertiary,
+          ),
           dot: iconColor,
           value: tx.categoryName,
         ),
@@ -225,7 +277,11 @@ class TxDetailSheet extends ConsumerWidget {
         _PillRow(
           label: 'Wallet',
           colors: colors,
-          leading: Icon(Icons.account_balance_wallet_outlined, size: 14, color: colors.textTertiary),
+          leading: Icon(
+            Icons.account_balance_wallet_outlined,
+            size: 14,
+            color: colors.textTertiary,
+          ),
           value: wallet?.name ?? 'Main Account',
         ),
       ],
@@ -278,12 +334,15 @@ class _InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
-          Text(label, style: TextStyle(
-            fontFamily: ZType.family,
-            fontSize: 13,
-            letterSpacing: -0.1,
-            color: colors.textSecondary,
-          )),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: ZType.family,
+              fontSize: 13,
+              letterSpacing: -0.1,
+              color: colors.textSecondary,
+            ),
+          ),
           const SizedBox(width: 16),
           Expanded(
             child: Text(
@@ -344,7 +403,14 @@ class _PillRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontFamily: ZType.family, fontSize: 13, color: colors.textSecondary)),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: ZType.family,
+              fontSize: 13,
+              color: colors.textSecondary,
+            ),
+          ),
           const SizedBox(width: 12),
           Flexible(
             child: Row(
@@ -356,7 +422,10 @@ class _PillRow extends StatelessWidget {
                   Container(
                     width: 7,
                     height: 7,
-                    decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: dot,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                   const SizedBox(width: 7),
                 ],

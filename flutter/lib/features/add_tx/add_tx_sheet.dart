@@ -33,11 +33,15 @@ Future<void> showAddTxSheet(
   final size = MediaQuery.sizeOf(context);
   final insets = MediaQuery.paddingOf(context);
 
-  final keySize = math.min(88.0, ((size.width - 32 - _gap * 3) / 4).floorToDouble());
+  final keySize = math.min(
+    88.0,
+    ((size.width - 32 - _gap * 3) / 4).floorToDouble(),
+  );
   final stripSize = ((size.width - 32 - _categoryGap * 4) / 5).floorToDouble();
   final keypadHeight = keySize * 4 + _gap * 3;
   final amountRowHeight = 8 + 56 + _amountPad * 2;
-  final contentHeight = 6 +
+  final contentHeight =
+      6 +
       48 +
       amountRowHeight +
       10 +
@@ -49,7 +53,10 @@ Future<void> showAddTxSheet(
       12 +
       keypadHeight +
       8;
-  final ratio = math.min(0.94, (contentHeight + 18 + math.max(insets.bottom, 12)) / size.height);
+  final ratio = math.min(
+    0.94,
+    (contentHeight + 18 + math.max(insets.bottom, 12)) / size.height,
+  );
 
   return ZenBottomSheet.show(
     context,
@@ -80,7 +87,8 @@ class AddTxSheet extends ConsumerStatefulWidget {
   ConsumerState<AddTxSheet> createState() => _AddTxSheetState();
 }
 
-class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProviderStateMixin {
+class _AddTxSheetState extends ConsumerState<AddTxSheet>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _cursor = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2000),
@@ -96,6 +104,7 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
   String? _categoryId;
   bool _hydrated = false;
   bool _saving = false;
+  bool _saved = false;
 
   Transaction? get _editing {
     final id = widget.editId;
@@ -149,7 +158,12 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
       counts[tx.categoryId] = (counts[tx.categoryId] ?? 0) + 1;
     }
     final filtered = all
-        .where((c) => c.type.name == _type.name && c.name != 'From Notifications' && !c.isArchived)
+        .where(
+          (c) =>
+              c.type.name == _type.name &&
+              c.name != 'From Notifications' &&
+              !c.isArchived,
+        )
         .toList();
     filtered.sort((a, b) => (counts[b.id] ?? 0).compareTo(counts[a.id] ?? 0));
     return filtered;
@@ -190,7 +204,9 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
     });
   }
 
-  void _backspace() => setState(() => _raw = _raw.isEmpty ? _raw : _raw.substring(0, _raw.length - 1));
+  void _backspace() => setState(
+    () => _raw = _raw.isEmpty ? _raw : _raw.substring(0, _raw.length - 1),
+  );
 
   Future<void> _save(Category category, List<Wallet> wallets) async {
     if (_saving) return;
@@ -198,14 +214,18 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
 
     final now = DateTime.now();
     final iso = now.toIso8601String();
-    final name = _title.text.trim().isEmpty ? category.name : _title.text.trim();
+    final name = _title.text.trim().isEmpty
+        ? category.name
+        : _title.text.trim();
     final existing = _editing;
 
     final tx = Transaction(
       id: existing?.id ?? generateId('tx'),
       walletId: existing?.walletId ?? (wallets.isEmpty ? '' : wallets.first.id),
       type: _type,
-      status: _pending ? TransactionStatus.pending : TransactionStatus.completed,
+      status: _pending
+          ? TransactionStatus.pending
+          : TransactionStatus.completed,
       amount: _amount,
       currency: existing?.currency ?? 'INR',
       name: name,
@@ -233,19 +253,13 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
       await ref.read(transactionsProvider.notifier).replaceTx(tx);
     }
 
+    // Confirm on the save button itself, then close the sheet.
     HapticFeedback.mediumImpact();
     if (!mounted) return;
+    setState(() => _saved = true);
+    await Future<void>.delayed(const Duration(milliseconds: 620));
+    if (!mounted) return;
     Navigator.of(context).pop();
-    if (!widget.hostContext.mounted) return;
-    await showSuccessSheet(
-      widget.hostContext,
-      name: name,
-      amount: _amount,
-      isIncome: _type == TransactionType.income,
-      categoryName: category.name,
-      pending: _pending,
-      isEdit: existing != null,
-    );
   }
 
   @override
@@ -256,7 +270,8 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
     final softKey = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF6F6F8);
     final keyText = isDark ? colors.text : const Color(0xFF111111);
 
-    final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
+    final categories =
+        ref.watch(categoriesProvider).value ?? const <Category>[];
     final txs = ref.watch(transactionsProvider).value ?? const <Transaction>[];
     final wallets = ref.watch(walletsProvider).value ?? const <Wallet>[];
     final ranked = _rankedCategories(categories, txs);
@@ -270,7 +285,10 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
     final canSubmit = _amount > 0 && selected != null;
 
     final width = MediaQuery.sizeOf(context).width;
-    final keySize = math.min(88.0, ((width - 32 - _gap * 3) / 4).floorToDouble());
+    final keySize = math.min(
+      88.0,
+      ((width - 32 - _gap * 3) / 4).floorToDouble(),
+    );
     final stripSize = ((width - 32 - _categoryGap * 4) / 5).floorToDouble();
 
     final amountFontSize = _formatted.length > 9 ? 40.0 : 54.0;
@@ -335,12 +353,15 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(right: 2, bottom: 8),
-                    child: Text(r'$', style: TextStyle(
-                      fontFamily: ZType.family,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textTertiary,
-                    )),
+                    child: Text(
+                      r'$',
+                      style: TextStyle(
+                        fontFamily: ZType.family,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textTertiary,
+                      ),
+                    ),
                   ),
                   Text(
                     _formatted,
@@ -402,8 +423,12 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
                         isDense: true,
                         counterText: '',
                         border: InputBorder.none,
-                        enabledBorder: UnderlineInputBorder(borderSide: BorderSide.none),
-                        focusedBorder: UnderlineInputBorder(borderSide: BorderSide.none),
+                        enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide.none,
+                        ),
                         contentPadding: EdgeInsets.zero,
                         hintText: selected?.name ?? 'Title',
                         hintStyle: TextStyle(
@@ -427,7 +452,9 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
                       color: _pending
-                          ? (isDark ? const Color(0x2EFBBF24) : const Color(0xFFFFF0BC))
+                          ? (isDark
+                                ? const Color(0x2EFBBF24)
+                                : const Color(0xFFFFF0BC))
                           : colors.surface,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
@@ -437,18 +464,23 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
                     ),
                     child: Row(
                       children: [
-                        Text('Pending', style: TextStyle(
-                          fontFamily: ZType.family,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: colors.text,
-                        )),
+                        Text(
+                          'Pending',
+                          style: TextStyle(
+                            fontFamily: ZType.family,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: colors.text,
+                          ),
+                        ),
                         const SizedBox(width: 6),
                         Container(
                           width: 38,
                           height: 22,
                           padding: const EdgeInsets.all(2),
-                          alignment: _pending ? Alignment.centerRight : Alignment.centerLeft,
+                          alignment: _pending
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
                           decoration: BoxDecoration(
                             color: _pending ? _primary : colors.border,
                             borderRadius: BorderRadius.circular(11),
@@ -495,13 +527,17 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
                         border: Border.all(
                           color: active
                               ? _primary
-                              : (isDark ? const Color(0x0DFFFFFF) : const Color(0x0A111111)),
+                              : (isDark
+                                    ? const Color(0x0DFFFFFF)
+                                    : const Color(0x0A111111)),
                           width: active ? 2 : 0.5,
                         ),
                       ),
                       child: Stack(
                         children: [
-                          Positioned.fill(child: CategoryGlow(color: category.color)),
+                          Positioned.fill(
+                            child: CategoryGlow(color: category.color),
+                          ),
                           Center(
                             child: CategoryIcon(
                               name: category.icon,
@@ -539,8 +575,12 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
                   isDense: true,
                   counterText: '',
                   border: InputBorder.none,
-                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide.none),
-                  focusedBorder: UnderlineInputBorder(borderSide: BorderSide.none),
+                  enabledBorder: UnderlineInputBorder(
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide.none,
+                  ),
                   contentPadding: EdgeInsets.zero,
                   hintText: 'Description',
                   hintStyle: TextStyle(
@@ -620,31 +660,54 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet> with SingleTickerProvid
                         height: keySize,
                         margin: const EdgeInsets.only(bottom: _gap),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF5A2A22) : const Color(0xFFFDE4DC),
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                        alignment: Alignment.center,
-                        child: Icon(Icons.backspace_outlined, size: 26, color: keyText),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: canSubmit ? () => _save(selected!, wallets) : null,
-                      child: Container(
-                        width: keySize,
-                        height: keySize * 3 + _gap * 2,
-                        decoration: BoxDecoration(
-                          color: canSubmit
-                              ? (isDark ? _primary : const Color(0xFF000000))
-                              : (isDark ? const Color(0xFF3A3A3C) : const Color(0xFFD1D1D6)),
+                          color: isDark
+                              ? const Color(0xFF5A2A22)
+                              : const Color(0xFFFDE4DC),
                           borderRadius: BorderRadius.circular(22),
                         ),
                         alignment: Alignment.center,
                         child: Icon(
-                          Icons.check,
-                          size: 34,
-                          color: canSubmit
-                              ? (isDark ? const Color(0xFF111111) : Colors.white)
-                              : Colors.white,
+                          Icons.backspace_outlined,
+                          size: 26,
+                          color: keyText,
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: canSubmit && !_saved
+                          ? () => _save(selected!, wallets)
+                          : null,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOut,
+                        width: keySize,
+                        height: keySize * 3 + _gap * 2,
+                        decoration: BoxDecoration(
+                          color: _saved
+                              ? colors.green
+                              : canSubmit
+                              ? (isDark ? _primary : const Color(0xFF000000))
+                              : (isDark
+                                    ? const Color(0xFF3A3A3C)
+                                    : const Color(0xFFD1D1D6)),
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        alignment: Alignment.center,
+                        child: AnimatedScale(
+                          scale: _saved ? 1.18 : 1,
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutBack,
+                          child: Icon(
+                            _saved ? Icons.check_rounded : Icons.check,
+                            size: 34,
+                            color: _saved
+                                ? Colors.white
+                                : canSubmit
+                                ? (isDark
+                                      ? const Color(0xFF111111)
+                                      : Colors.white)
+                                : Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -701,7 +764,10 @@ class _TypePill extends StatelessWidget {
               ? activeColor
               : tintColor.withValues(alpha: isDark ? 0.15 : 0.08),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: active ? activeColor : Colors.transparent, width: 1.5),
+          border: Border.all(
+            color: active ? activeColor : Colors.transparent,
+            width: 1.5,
+          ),
         ),
         alignment: Alignment.center,
         child: Text(
@@ -803,88 +869,4 @@ class _PlainKey extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Success sheet after a save (old `success` BottomSheet).
-Future<void> showSuccessSheet(
-  BuildContext context, {
-  required String name,
-  required double amount,
-  required bool isIncome,
-  required String categoryName,
-  required bool pending,
-  required bool isEdit,
-}) {
-  return ZenBottomSheet.show(
-    context,
-    heightRatio: 0.46,
-    child: Material(
-      child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Builder(builder: (context) {
-            final colors = Theme.of(context).brightness == Brightness.dark
-                ? ZenTheme.dark
-                : ZenTheme.light;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 80,
-                  height: 80,
-                  margin: const EdgeInsets.only(bottom: 18),
-                  decoration: BoxDecoration(color: colors.green, shape: BoxShape.circle),
-                  child: const Icon(Icons.check, size: 42, color: Colors.white),
-                ),
-                Text(
-                  isEdit ? 'Transaction updated' : 'Transaction added',
-                  style: ZType.headingLarge.copyWith(
-                    fontSize: 21,
-                    letterSpacing: -0.5,
-                    color: colors.text,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${isIncome ? '+' : '−'}Rs ${amount.toStringAsFixed(0)}',
-                  style: TextStyle(
-                    fontFamily: ZType.family,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.8,
-                    color: isIncome ? colors.green : colors.red,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$categoryName · ${pending ? 'Pending' : 'Completed'}',
-                  style: ZType.bodySmall.copyWith(fontSize: 14, color: colors.textSecondary),
-                ),
-                const SizedBox(height: 28),
-                GestureDetector(
-                  onTap: () => Navigator.of(context).pop(),
-                  child: Container(
-                    width: double.infinity,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: colors.text,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'Done',
-                      style: ZType.actionLabel.copyWith(fontSize: 16, color: colors.bg),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }),
-        ],
-      ),
-    ),
-    ),
-  );
 }

@@ -27,7 +27,7 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 - R1. The UI must look the same as the old app: same colors, type sizes, letter spacing, radii, spacing, shadows.
 - R2. Use the old theme tokens only. No new colors.
 - R3. Light and dark theme both work, and the choice is saved.
-- R4. Currency text is `Rs`, with thousands separators. Negative amounts are red.
+- R4. Amounts use the currency symbol picked in Profile (default `Rs`), with thousands separators. Negative amounts are red. Every screen reads the same provider, so changing the currency updates Home, the detail sheet, the add-form success sheet and Stats.
 - R5. Haptics on tab press, category select, and long press.
 - R6. No UI jank: 60 fps on scroll and on any sheet open/close. See `MIGRATION_PLAN.md` §5.
 - R7. Data written by the old app must load in the new app with the same JSON keys.
@@ -78,7 +78,7 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 | T6 | Pending toggle | **NOW** | Amber pill. Sets `status = pending` instead of `completed`. |
 | T7 | Category strip | **NOW** | Horizontal bubbles ranked by use count. Color glow behind the icon. Active bubble has a 2 px amber border. |
 | T8 | Description field | **NOW** | Optional notes, max 120. |
-| T9 | Save flow | **NOW** | Save → success sheet ("Transaction added" / "Transaction updated", signed amount, category · status) → Done closes. Plays the income or expense sound. |
+| T9 | Save flow | **NOW** | Save → the tall check key turns green and its check pops, then the sheet closes. No success sheet. (Sound is **LATER**.) |
 | T10 | Edit mode | **NOW** | Prefills all fields from the transaction, keeps the original `createdAt`. |
 | T11 | Natural language parse | **NOW** | `parseExpenseInput("Lunch 500")` → name + amount. Needed by the notification reply. Build the function now, the UI link is **LATER**. |
 
@@ -120,7 +120,7 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 
 | ID | Feature | Flag | Details |
 |---|---|---|---|
-| P1 | Profile card | **NOW** | Avatar with initials, name, "Premium Plan" pill (static). |
+| P1 | Profile card | **NOW** | Avatar with initials, name, currency pill and "Premium Plan" pill (static). The currency pill opens the same glass dropdown as the other filters and lists 60+ currencies (code + symbol). |
 | P2 | Settings rows | **NOW** | Icon box, title, chevron or toggle. |
 | P3 | Sound Effects toggle | **LATER** | Flagged non-important by the owner. Row hidden for now. |
 | P4 | Reminders row | **LATER** | Route exists, screen is not built. Show the row, disabled or "coming soon". |
@@ -144,11 +144,11 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 
 | ID | Feature | Flag | Details |
 |---|---|---|---|
-| S1 | Screen + header | **NOW** | Header is the same as the Categories tab (`MainHeader`, 28 pt title, glass icon button on the right). Income and Expense total tiles under it. |
+| S1 | Screen + header | **NOW** | Header is the same as the Categories tab (`MainHeader`, 28 pt title). On the right, a glass pill shows the current range and a chevron; it opens the range dropdown. No Income/Expense total tiles. |
 | S2 | Range selector | **NOW** | Glass dropdown under the header button, same panel as the Home category filter. Rows: This month / Last 3 months / This year / All time, check mark on the active one. |
 | S3 | Cash flow chart | **LATER** | Bicolor area chart, running balance, "Start" point, net badge, tap tooltip. |
 | S4 | Pinch zoom + slider | **LATER** | Zoom 0.5–3×, pinch gesture, minimum 8 px per point. |
-| S5 | Income and expense treemaps | **NOW** | Replaces the pie charts. One SubGrid-style squarified treemap per type (Expense, then Income), biggest category top-left, each tile tinted with the category gradient and showing its icon, name and short amount. A breakdown list with percentage sits under each treemap. |
+| S5 | Income and expense treemaps | **NOW** | Replaces the pie charts. One SubGrid-style squarified treemap per type (Expense, then Income), full width with no card and no side padding, biggest category top-left. Each tile is tinted with the category gradient and shows its icon, name, percentage and short amount. No transaction list under the grid. |
 | S6 | Category tooltip | **LATER** | Tap a pie slice → card with category, count, total, and the transaction list. |
 | S7 | Financial activity heatmap | **LATER** | GitHub style, 1-year grid, weekday rows, month labels, auto-scroll to today. |
 | S8 | Category filter | **LATER** | Same dropdown as the home screen. |

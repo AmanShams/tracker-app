@@ -10,15 +10,13 @@ import '../../models/transaction.dart';
 import '../../state/providers.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/category_icon.dart';
-import '../../widgets/glass_icon_button.dart';
 import '../../widgets/main_header.dart';
 import '../../widgets/treemap_grid.dart';
 
 /// Stats page.
 /// - Header like the Categories tab, with a glass range dropdown on the right.
-/// - Two SubGrid-style treemaps: where the expense goes, and where the income
-///   comes from. The biggest category takes the top-left area.
-/// - A breakdown list under each treemap.
+/// - Two SubGrid-style treemaps, full width: where the expense goes, and where
+///   the income comes from. Each tile shows name, percentage and short amount.
 /// Only completed and pending transactions count. Cancelled/scheduled are
 /// ignored.
 class StatsScreen extends ConsumerStatefulWidget {
@@ -130,17 +128,42 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                         color: colors.text,
                       ),
                     ),
-                    SizedBox(
-                      key: _rangeKey,
-                      width: 40,
-                      height: 40,
-                      child: GlassIconButton(
-                        name: AppIconName.filter,
-                        size: 40,
-                        iconSize: 18,
-                        active: _range != _Range.month,
-                        accessibilityLabel: 'Time range',
-                        onTap: _openRangeMenu,
+                    GestureDetector(
+                      onTap: _openRangeMenu,
+                      child: Container(
+                        key: _rangeKey,
+                        height: 34,
+                        padding: const EdgeInsets.only(left: 12, right: 6),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0x14FFFFFF)
+                              : const Color(0x0A111111),
+                          borderRadius: BorderRadius.circular(100),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0x29FFFFFF)
+                                : const Color(0x14111111),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _range.label,
+                              style: ZType.filterInactive.copyWith(
+                                fontSize: 12,
+                                color: colors.text,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: colors.textSecondary,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -167,45 +190,33 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 final income = txs.where((t) => t.isIncome).toList();
                 final expense = txs.where((t) => !t.isIncome).toList();
 
+                if (txs.isEmpty) {
+                  return Center(
+                    child: Text(
+                      'No data for this range',
+                      style: ZType.body.copyWith(color: colors.textTertiary),
+                    ),
+                  );
+                }
+
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 150),
+                  padding: const EdgeInsets.only(bottom: 150),
                   children: [
-                    _TotalRow(
-                      income: income.fold(0.0, (s, t) => s + t.amount),
-                      expense: expense.fold(0.0, (s, t) => s + t.amount),
+                    _TreemapSection(
+                      title: 'Expense',
+                      txs: expense,
                       symbol: symbol,
                       colors: colors,
+                      mapHeight: 320,
                     ),
-                    const SizedBox(height: 14),
-                    if (txs.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 40),
-                        child: Center(
-                          child: Text(
-                            'No data for this range',
-                            style: ZType.body.copyWith(
-                              color: colors.textTertiary,
-                            ),
-                          ),
-                        ),
-                      )
-                    else ...[
-                      _CategoryTreemapCard(
-                        title: 'Expense',
-                        txs: expense,
-                        symbol: symbol,
-                        colors: colors,
-                        mapHeight: 210,
-                      ),
-                      const SizedBox(height: 14),
-                      _CategoryTreemapCard(
-                        title: 'Income',
-                        txs: income,
-                        symbol: symbol,
-                        colors: colors,
-                        mapHeight: 170,
-                      ),
-                    ],
+                    const SizedBox(height: 20),
+                    _TreemapSection(
+                      title: 'Income',
+                      txs: income,
+                      symbol: symbol,
+                      colors: colors,
+                      mapHeight: 240,
+                    ),
                   ],
                 );
               },
@@ -336,93 +347,9 @@ class _RangeMenu extends StatelessWidget {
   }
 }
 
-class _TotalRow extends StatelessWidget {
-  const _TotalRow({
-    required this.income,
-    required this.expense,
-    required this.symbol,
-    required this.colors,
-  });
-
-  final double income;
-  final double expense;
-  final String symbol;
-  final ZenColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _TotalTile(
-            label: 'Income',
-            value: income,
-            color: colors.green,
-            symbol: symbol,
-            colors: colors,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _TotalTile(
-            label: 'Expense',
-            value: expense,
-            color: colors.red,
-            symbol: symbol,
-            colors: colors,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _TotalTile extends StatelessWidget {
-  const _TotalTile({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.symbol,
-    required this.colors,
-  });
-
-  final String label;
-  final double value;
-  final Color color;
-  final String symbol;
-  final ZenColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.cardBorder, width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: ZType.statLabel.copyWith(color: colors.textSecondary),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '$symbol ${grouped2(value)}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: ZType.statAmount.copyWith(color: color),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CategoryTreemapCard extends StatelessWidget {
-  const _CategoryTreemapCard({
+/// Title row plus a full-width treemap. No card, no side padding.
+class _TreemapSection extends StatelessWidget {
+  const _TreemapSection({
     required this.title,
     required this.txs,
     required this.symbol,
@@ -452,17 +379,35 @@ class _CategoryTreemapCard extends StatelessWidget {
     final sorted = groups.values.toList()
       ..sort((a, b) => b.amount.compareTo(a.amount));
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.cardBorder, width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    if (sorted.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: ZType.headingMedium.copyWith(color: colors.text),
+            ),
+            const SizedBox(height: 24),
+            Center(
+              child: Text(
+                'No $title this range',
+                style: ZType.txSubtitle.copyWith(color: colors.textTertiary),
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
@@ -475,29 +420,22 @@ class _CategoryTreemapCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          TreemapGrid(
-            height: mapHeight,
-            cells: [
-              for (final group in sorted)
-                TreemapCell(
-                  label: group.name,
-                  value: group.amount,
-                  color: categoryColor(group.color),
-                  icon: group.icon,
-                ),
-            ],
-          ),
-          if (sorted.isNotEmpty) const SizedBox(height: 12),
-          for (final group in sorted)
-            _BreakdownRow(
-              group: group,
-              total: total,
-              symbol: symbol,
-              colors: colors,
-            ),
-        ],
-      ),
+        ),
+        TreemapGrid(
+          height: mapHeight,
+          gap: 3,
+          cells: [
+            for (final group in sorted)
+              TreemapCell(
+                label: group.name,
+                value: group.amount,
+                share: total <= 0 ? 0 : group.amount / total,
+                color: categoryColor(group.color),
+                icon: group.icon,
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -509,60 +447,4 @@ class _Group {
   final String icon;
   final String color;
   double amount = 0;
-}
-
-class _BreakdownRow extends StatelessWidget {
-  const _BreakdownRow({
-    required this.group,
-    required this.total,
-    required this.symbol,
-    required this.colors,
-  });
-
-  final _Group group;
-  final double total;
-  final String symbol;
-  final ZenColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    final share = total <= 0 ? 0.0 : group.amount / total;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: [
-          CategoryIcon(
-            name: group.icon,
-            size: 20,
-            color: categoryColor(group.color),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              group.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ZType.breakdownName.copyWith(color: colors.text),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${(share * 100).round()}%',
-            style: ZType.breakdownAmount.copyWith(color: colors.textSecondary),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 92,
-            child: Text(
-              '$symbol ${grouped(group.amount)}',
-              textAlign: TextAlign.right,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ZType.breakdownAmount.copyWith(color: colors.text),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

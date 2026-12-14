@@ -24,7 +24,8 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProviderStateMixin {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with SingleTickerProviderStateMixin {
   final ScrollController _scroll = ScrollController();
   late final AnimationController _collapse = AnimationController(
     vsync: this,
@@ -68,6 +69,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = isDark ? ZenTheme.dark : ZenTheme.light;
+    final symbol = ref.watch(currencySymbolProvider);
 
     final txAsync = ref.watch(transactionsProvider);
     final rows = ref.watch(homeRowsProvider);
@@ -114,7 +116,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     child: Center(
                       child: Text(
                         'Loading transactions…',
-                        style: ZType.caption.copyWith(fontSize: 12, color: colors.textTertiary),
+                        style: ZType.caption.copyWith(
+                          fontSize: 12,
+                          color: colors.textTertiary,
+                        ),
                       ),
                     ),
                   ),
@@ -174,12 +179,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                   final t = _collapse.value;
                   return Opacity(
                     opacity: t,
-                    child: Transform.translate(offset: Offset(0, -12 * (1 - t)), child: child),
+                    child: Transform.translate(
+                      offset: Offset(0, -12 * (1 - t)),
+                      child: child,
+                    ),
                   );
                 },
                 child: Container(
                   color: colors.bg,
-                  padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 4, bottom: 4),
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.paddingOf(context).top + 4,
+                    bottom: 4,
+                  ),
                   child: Column(
                     children: [
                       Padding(
@@ -188,23 +199,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
                           children: [
-                            Text('Rs :', style: ZType.balanceCurrency.copyWith(color: colors.textSecondary)),
+                            Text(
+                              '$symbol :',
+                              style: ZType.balanceCurrency.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               '${negative ? '-' : ''}$integerPart',
-                              style: ZType.balanceInteger.copyWith(color: negative ? colors.red : colors.text),
+                              style: ZType.balanceInteger.copyWith(
+                                color: negative ? colors.red : colors.text,
+                              ),
                             ),
                             Text(
                               '.$decimals',
                               style: ZType.balanceDecimal.copyWith(
-                                color: negative ? colors.red : colors.textSecondary,
+                                color: negative
+                                    ? colors.red
+                                    : colors.textSecondary,
                               ),
                             ),
                           ],
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.only(left: 14, right: 14, top: 2),
+                        padding: const EdgeInsets.only(
+                          left: 14,
+                          right: 14,
+                          top: 2,
+                        ),
                         child: FilterRow(anchorKey: _compactFilterAnchor),
                       ),
                     ],

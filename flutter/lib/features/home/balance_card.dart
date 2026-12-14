@@ -106,7 +106,7 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                             textBaseline: TextBaseline.alphabetic,
                             children: [
                               Text(
-                                'Rs :',
+                                '$symbol :',
                                 style: ZType.balanceCurrency.copyWith(
                                   color: colors.textSecondary,
                                 ),
@@ -142,25 +142,25 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
                                 if (pendingOut > 0)
                                   _chip(
                                     Icons.arrow_upward,
-                                    'Rs ${grouped(pendingOut)}',
+                                    '$symbol ${grouped(pendingOut)}',
                                     colors.red,
                                   ),
                                 if (pendingIn > 0)
                                   _chip(
                                     Icons.arrow_downward,
-                                    'Rs ${grouped(pendingIn)}',
+                                    '$symbol ${grouped(pendingIn)}',
                                     colors.green,
                                   ),
                                 if (scheduledOut > 0)
                                   _chip(
                                     Icons.schedule,
-                                    'Rs ${grouped(scheduledOut)}',
+                                    '$symbol ${grouped(scheduledOut)}',
                                     colors.red,
                                   ),
                                 if (scheduledIn > 0)
                                   _chip(
                                     Icons.schedule,
-                                    'Rs ${grouped(scheduledIn)}',
+                                    '$symbol ${grouped(scheduledIn)}',
                                     colors.green,
                                   ),
                               ],
@@ -228,6 +228,7 @@ class _BalanceCardState extends ConsumerState<BalanceCard> {
               ),
               child: _Breakdown(
                 colors: colors,
+                symbol: symbol,
                 pendingIncomeTxs: pendingIncomeTxs,
                 pendingExpenseTxs: pendingExpenseTxs,
                 scheduledIncomeTxs: scheduledIncomeTxs,
@@ -397,6 +398,7 @@ class _MoneyCard extends StatelessWidget {
 class _Breakdown extends StatelessWidget {
   const _Breakdown({
     required this.colors,
+    required this.symbol,
     required this.pendingIncomeTxs,
     required this.pendingExpenseTxs,
     required this.scheduledIncomeTxs,
@@ -407,6 +409,7 @@ class _Breakdown extends StatelessWidget {
   });
 
   final ZenColors colors;
+  final String symbol;
   final List<Transaction> pendingIncomeTxs;
   final List<Transaction> pendingExpenseTxs;
   final List<Transaction> scheduledIncomeTxs;
@@ -452,7 +455,7 @@ class _Breakdown extends StatelessWidget {
           ),
         if (pendingIncomeTxs.isNotEmpty) ...[
           _border(),
-          _total('+Rs ${grouped(pendingIncome)}', colors.green),
+          _total('+$symbol ${grouped(pendingIncome)}', colors.green),
         ],
         for (var i = 0; i < pendingExpenseTxs.length; i++)
           _txRow(
@@ -464,7 +467,7 @@ class _Breakdown extends StatelessWidget {
           ),
         if (pendingExpenseTxs.isNotEmpty) ...[
           _border(),
-          _total('-Rs ${grouped(pendingExpenses)}', colors.red),
+          _total('-$symbol ${grouped(pendingExpenses)}', colors.red),
         ],
         if (scheduledIncomeTxs.isNotEmpty ||
             scheduledExpenseTxs.isNotEmpty) ...[
@@ -484,7 +487,7 @@ class _Breakdown extends StatelessWidget {
           if (scheduledIncomeTxs.isNotEmpty) ...[
             _border(),
             _total(
-              '+Rs ${grouped(scheduledIncomeTxs.fold(0.0, (s, tx) => s + tx.amount))}',
+              '+$symbol ${grouped(scheduledIncomeTxs.fold(0.0, (s, tx) => s + tx.amount))}',
               colors.green,
             ),
           ],
@@ -495,7 +498,7 @@ class _Breakdown extends StatelessWidget {
           if (scheduledExpenseTxs.isNotEmpty) ...[
             _border(),
             _total(
-              '-Rs ${grouped(scheduledExpenseTxs.fold(0.0, (s, tx) => s + tx.amount))}',
+              '-$symbol ${grouped(scheduledExpenseTxs.fold(0.0, (s, tx) => s + tx.amount))}',
               colors.red,
             ),
           ],
@@ -520,7 +523,7 @@ class _Breakdown extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'Rs ${grouped(projected)}',
+                  '$symbol ${grouped(projected)}',
                   style: ZType.breakdownTotal.copyWith(color: colors.text),
                 ),
               ],
@@ -585,7 +588,7 @@ class _Breakdown extends StatelessWidget {
             ),
           ),
           Text(
-            '$prefix Rs ${grouped(tx.amount)}',
+            '$prefix$symbol ${grouped(tx.amount)}',
             style: ZType.breakdownAmount.copyWith(
               color: amountColor,
               height: 1.3,

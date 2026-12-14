@@ -11,12 +11,16 @@ class TreemapCell {
     required this.value,
     required this.color,
     required this.icon,
+    this.share = 0,
   });
 
   final String label;
   final double value;
   final Color color;
   final String icon;
+
+  /// 0..1 part of the whole. Shown as a percentage inside the tile.
+  final double share;
 }
 
 /// Squarified treemap, the same layout the SubGrid reference uses
@@ -210,7 +214,8 @@ class _Tile extends StatelessWidget {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
         final showLabel = w >= 52 && h >= 40;
-        final showValue = w >= 62 && h >= 58;
+        final showPercent = w >= 46 && h >= 56;
+        final showValue = w >= 62 && h >= 74;
         final iconOnly = !showLabel && w >= 22 && h >= 22;
 
         return Container(
@@ -251,6 +256,19 @@ class _Tile extends StatelessWidget {
                         color: colors.text,
                       ),
                     ),
+                    if (showPercent)
+                      Text(
+                        _percent(cell.share),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: ZType.family,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -0.1,
+                          height: 1.2,
+                          color: colors.text,
+                        ),
+                      ),
                     if (showValue)
                       Text(
                         groupedShort(cell.value),
@@ -259,7 +277,7 @@ class _Tile extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: ZType.family,
                           fontSize: 9.5,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w400,
                           letterSpacing: -0.1,
                           height: 1.2,
                           color: colors.textSecondary,
@@ -273,6 +291,13 @@ class _Tile extends StatelessWidget {
       },
     );
   }
+}
+
+String _percent(double share) {
+  if (share <= 0) return '0%';
+  final value = share * 100;
+  if (value < 1) return '<1%';
+  return '${value.round()}%';
 }
 
 /// `1234567` -> `12.3L`, `12345678` -> `1.2Cr` (short labels for small tiles).
