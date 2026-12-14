@@ -49,7 +49,7 @@ No feature gets removed from this list. A **LATER** feature is only delayed.
 | G7 | Confirm modal | **NOW** | Title, message, Cancel / Confirm (red). |
 | G8 | Loading states | **NOW** | Balance skeleton bars, "Loading transactions…", "Loading more…". |
 | G9 | Haptics | **NOW** | Selection on taps, medium impact on long press. |
-| G10 | Fonts and icons | **NOW** | Inter files in the app. Icon set from `components/icons` and `AppIcon` (home, tag, chart, user, plus, check, filter). Brand icons via SVG (`brand:apple`, `brand:google`, `brand:notion`, `brand:adobe`). |
+| G10 | Fonts and icons | **NOW** | Inter files in the app. Icon set from `components/icons` and `AppIcon` (home, tag, chart, user, plus, check, filter, sun, moon, device). All 13 brand logos come from the same `@thesvg/react-native` package the old app used: openai, claude, notion, github, youtube, apple, netflix, aws, deepseek, figma, spotify, google, adobe. They are extracted to `flutter/assets/icons/brand-*.svg` by `tool/extract_brand_svgs.mjs`. |
 
 ## 2. Home tab
 

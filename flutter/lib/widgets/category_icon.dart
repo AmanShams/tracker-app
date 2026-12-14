@@ -111,6 +111,7 @@ class CategoryIcon extends StatelessWidget {
 
   /// Keys that have a real SVG asset extracted from the old `.tsx` icons.
   static const Map<String, String> _svgAssets = {
+    'salary-color': 'salary',
     'charity-color': 'charity',
     'entertainment-color': 'entertainment',
     'family-color': 'family',
@@ -127,11 +128,55 @@ class CategoryIcon extends StatelessWidget {
     'transport-color': 'transport',
   };
 
+  /// Brand logos taken from `node_modules/@thesvg/react-native` (the same
+  /// package the old app used). See `tool/extract_brand_svgs.mjs`.
+  static const Map<String, String> _brandAssets = {
+    'brand:openai': 'brand-openai',
+    'brand:claude': 'brand-claude',
+    'brand:notion': 'brand-notion',
+    'brand:github': 'brand-github',
+    'brand:youtube': 'brand-youtube',
+    'brand:apple': 'brand-apple',
+    'brand:netflix': 'brand-netflix',
+    'brand:aws': 'brand-aws',
+    'brand:deepseek': 'brand-deepseek',
+    'brand:figma': 'brand-figma',
+    'brand:spotify': 'brand-spotify',
+    'brand:google': 'brand-google',
+    'brand:adobe': 'brand-adobe',
+  };
+
+  /// Logos that are a single shape, so they follow the category color.
+  static const Set<String> _monoBrands = {
+    'brand:openai',
+    'brand:claude',
+    'brand:notion',
+    'brand:github',
+    'brand:youtube',
+    'brand:apple',
+    'brand:netflix',
+    'brand:aws',
+  };
+
   @override
   Widget build(BuildContext context) {
     final key = name ?? '';
 
-    // Real brand SVG artwork copied from the old app.
+    // Brand logos copied from the old app.
+    final brand = _brandAssets[key];
+    if (brand != null) {
+      return SvgPicture.asset(
+        'assets/icons/$brand.svg',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        colorFilter: _monoBrands.contains(key)
+            ? ColorFilter.mode(color, BlendMode.srcIn)
+            : null,
+      );
+    }
+
+    // Real category SVG artwork copied from the old app.
     final svg = _svgAssets[key];
     if (svg != null) {
       return SvgPicture.asset(
@@ -155,13 +200,35 @@ class CategoryIcon extends StatelessWidget {
 
 /// The exact key set the icon picker offers (old `PICKER_ICON_KEYS`).
 const List<String> kPickerIconKeys = [
-  'salary-color', 'freelance-color', 'transport-color', 'rent-color',
-  'house-color', 'water-outline', 'charity-color', 'food-color',
-  'grocery-color', 'shopping-color', 'health-color', 'school-outline',
-  'entertainment-color', 'receipt-outline', 'family-color', 'brand:apple',
-  'brand:google', 'brand:notion', 'brand:adobe', 'brand:netflix',
-  'brand:spotify', 'brand:youtube', 'brand:github', 'brand:figma',
-  'brand:openai', 'brand:claude', 'brand:aws', 'brand:deepseek',
+  'salary-color',
+  'freelance-color',
+  'transport-color',
+  'rent-color',
+  'house-color',
+  'water-outline',
+  'charity-color',
+  'food-color',
+  'grocery-color',
+  'shopping-color',
+  'health-color',
+  'school-outline',
+  'entertainment-color',
+  'receipt-outline',
+  'family-color',
+  'brand:apple',
+  'brand:google',
+  'brand:notion',
+  'brand:adobe',
+  'brand:netflix',
+  'brand:spotify',
+  'brand:youtube',
+  'brand:github',
+  'brand:figma',
+  'brand:openai',
+  'brand:claude',
+  'brand:aws',
+  'brand:deepseek',
 ];
 
-Color categoryColor(String? hex) => hexColor(hex, fallback: const Color(0xFF9CA3AF));
+Color categoryColor(String? hex) =>
+    hexColor(hex, fallback: const Color(0xFF9CA3AF));

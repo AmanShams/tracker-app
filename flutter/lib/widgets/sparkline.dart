@@ -6,6 +6,14 @@ import 'package:flutter/material.dart';
 /// One small chart with two smooth lines (for example income and expense) on a
 /// shared scale, so both run in the same place.
 class DualLineChart extends StatelessWidget {
+  final List<double> first;
+
+  final List<double> second;
+  final Color firstColor;
+  final Color secondColor;
+  final double width;
+  final double height;
+  final double strokeWidth;
   const DualLineChart({
     super.key,
     required this.first,
@@ -14,16 +22,8 @@ class DualLineChart extends StatelessWidget {
     required this.secondColor,
     this.width = 108,
     this.height = 42,
-    this.strokeWidth = 2.0,
+    this.strokeWidth = 1.9,
   });
-
-  final List<double> first;
-  final List<double> second;
-  final Color firstColor;
-  final Color secondColor;
-  final double width;
-  final double height;
-  final double strokeWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +43,141 @@ class DualLineChart extends StatelessWidget {
   }
 }
 
+/// Small standing bar chart. Used for the last 6 months of income and expense.
+class MiniBars extends StatelessWidget {
+  final List<double> values;
+
+  final Color color;
+  final double width;
+  final double height;
+  final double barWidth;
+  final double gap;
+  const MiniBars({
+    super.key,
+    required this.values,
+    required this.color,
+    this.width = 52,
+    this.height = 40,
+    this.barWidth = 4,
+    this.gap = 3,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _BarsPainter(
+          values: values,
+          color: color,
+          barWidth: barWidth,
+          gap: gap,
+        ),
+      ),
+    );
+  }
+}
+
+/// Port of the old `MiniSparkline` (SVG): Catmull-Rom smoothed line, tapered
+/// ribbon and a vertical gradient area fill.
+class Sparkline extends StatelessWidget {
+  final List<double> values;
+
+  final Color color;
+  final double width;
+  final double height;
+  const Sparkline({
+    super.key,
+    required this.values,
+    required this.color,
+    this.width = 52,
+    this.height = 58,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _SparklinePainter(
+          values: values,
+          color: color,
+          height: height,
+        ),
+      ),
+    );
+  }
+}
+
+class _BarsPainter extends CustomPainter {
+  final List<double> values;
+
+  final Color color;
+  final double barWidth;
+  final double gap;
+  _BarsPainter({
+    required this.values,
+    required this.color,
+    required this.barWidth,
+    required this.gap,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+
+    final max = values.reduce(math.max);
+    final scale = max <= 0 ? 0.0 : max;
+    final count = values.length;
+    final totalWidth = count * barWidth + (count - 1) * gap;
+    final left = math.max(0.0, (size.width - totalWidth) / 2);
+    final radius = Radius.circular(barWidth / 2);
+
+    for (var i = 0; i < count; i++) {
+      final value = values[i];
+      final ratio = scale == 0 ? 0.0 : value / scale;
+      // Keep a small stub so an empty month still shows a mark.
+      final barHeight = scale == 0
+          ? 2.0
+          : math.max(2.0, ratio * (size.height - 2));
+      final x = left + i * (barWidth + gap);
+      final paint = Paint()
+        ..color = color.withValues(alpha: i == count - 1 ? 0.95 : 0.55);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, size.height - barHeight, barWidth, barHeight),
+          radius,
+        ),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarsPainter old) =>
+      old.color != color ||
+      old.barWidth != barWidth ||
+      old.gap != gap ||
+      !_sameValues(old.values, values);
+
+  static bool _sameValues(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
 class _DualLinePainter extends CustomPainter {
+  final List<double> first;
+
+  final List<double> second;
+  final Color firstColor;
+  final Color secondColor;
+  final double strokeWidth;
   _DualLinePainter({
     required this.first,
     required this.second,
@@ -51,12 +185,6 @@ class _DualLinePainter extends CustomPainter {
     required this.secondColor,
     required this.strokeWidth,
   });
-
-  final List<double> first;
-  final List<double> second;
-  final Color firstColor;
-  final Color secondColor;
-  final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -200,144 +328,16 @@ class _DualLinePainter extends CustomPainter {
   }
 }
 
-/// Small standing bar chart. Used for the last 6 months of income and expense.
-class MiniBars extends StatelessWidget {
-  const MiniBars({
-    super.key,
-    required this.values,
-    required this.color,
-    this.width = 52,
-    this.height = 40,
-    this.barWidth = 4,
-    this.gap = 3,
-  });
-
-  final List<double> values;
-  final Color color;
-  final double width;
-  final double height;
-  final double barWidth;
-  final double gap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: CustomPaint(
-        painter: _BarsPainter(
-          values: values,
-          color: color,
-          barWidth: barWidth,
-          gap: gap,
-        ),
-      ),
-    );
-  }
-}
-
-class _BarsPainter extends CustomPainter {
-  _BarsPainter({
-    required this.values,
-    required this.color,
-    required this.barWidth,
-    required this.gap,
-  });
-
-  final List<double> values;
-  final Color color;
-  final double barWidth;
-  final double gap;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (values.isEmpty) return;
-
-    final max = values.reduce(math.max);
-    final scale = max <= 0 ? 0.0 : max;
-    final count = values.length;
-    final totalWidth = count * barWidth + (count - 1) * gap;
-    final left = math.max(0.0, (size.width - totalWidth) / 2);
-    final radius = Radius.circular(barWidth / 2);
-
-    for (var i = 0; i < count; i++) {
-      final value = values[i];
-      final ratio = scale == 0 ? 0.0 : value / scale;
-      // Keep a small stub so an empty month still shows a mark.
-      final barHeight = scale == 0
-          ? 2.0
-          : math.max(2.0, ratio * (size.height - 2));
-      final x = left + i * (barWidth + gap);
-      final paint = Paint()
-        ..color = color.withValues(alpha: i == count - 1 ? 0.95 : 0.55);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, size.height - barHeight, barWidth, barHeight),
-          radius,
-        ),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BarsPainter old) =>
-      old.color != color ||
-      old.barWidth != barWidth ||
-      old.gap != gap ||
-      !_sameValues(old.values, values);
-
-  static bool _sameValues(List<double> a, List<double> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-}
-
-/// Port of the old `MiniSparkline` (SVG): Catmull-Rom smoothed line, tapered
-/// ribbon and a vertical gradient area fill.
-class Sparkline extends StatelessWidget {
-  const Sparkline({
-    super.key,
-    required this.values,
-    required this.color,
-    this.width = 52,
-    this.height = 58,
-  });
-
-  final List<double> values;
-  final Color color;
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: CustomPaint(
-        painter: _SparklinePainter(
-          values: values,
-          color: color,
-          height: height,
-        ),
-      ),
-    );
-  }
-}
-
 class _SparklinePainter extends CustomPainter {
+  final List<double> values;
+
+  final Color color;
+  final double height;
   _SparklinePainter({
     required this.values,
     required this.color,
     required this.height,
   });
-
-  final List<double> values;
-  final Color color;
-  final double height;
 
   @override
   void paint(Canvas canvas, Size size) {

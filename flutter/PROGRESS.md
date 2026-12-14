@@ -69,7 +69,10 @@ on your phone.
 - `lib/widgets/glass_tab_bar.dart` — 240×60 pill, radius 34, blur, rim,
   4×56 px slots, 58 px add button.
 - `lib/widgets/app_icon.dart` — exact port of the old SVG paths (home, tag,
-  chart, user, plus, filter, check, close), same viewBox 16 and stroke math.
+  chart, user, plus, filter, check, close, sun, moon, device), same viewBox 16 and
+  stroke math. Brand logos: 13 SVGs in `assets/icons/brand-*.svg`, extracted from
+  `node_modules/@thesvg/react-native` with `tool/extract_brand_svgs.mjs`.
+  `CategoryIcon` tints the mono ones with the category color.
 - Placeholders for Categories, Stats, Profile, and the add sheet.
 
 ### Add / edit transaction
