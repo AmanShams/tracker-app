@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite/sqflite.dart' show Database, ConflictAlgorithm, Sqflite;
+import 'package:sqflite_common/sqlite_api.dart' show Database, ConflictAlgorithm;
 
 import '../core/format/dates.dart';
 import '../core/storage/keys.dart';
@@ -9,6 +9,12 @@ import '../models/category.dart';
 import '../models/transaction.dart';
 import '../models/wallet.dart';
 import 'seed_categories.dart';
+
+int? _firstIntValue(List<Map<String, Object?>> rows) {
+  if (rows.isEmpty) return null;
+  final value = rows.first.values.first;
+  return value is int ? value : (value as num?)?.toInt();
+}
 
 /// All SQL for transactions. Column names are snake_case; the JSON keys stay
 /// camelCase so export stays compatible with the old app.
@@ -103,7 +109,7 @@ class TransactionDao {
       _db.delete('transactions', where: 'id = ?', whereArgs: [id]);
 
   Future<int> count() async =>
-      Sqflite.firstIntValue(await _db.rawQuery('SELECT COUNT(*) FROM transactions')) ?? 0;
+      _firstIntValue(await _db.rawQuery('SELECT COUNT(*) FROM transactions')) ?? 0;
 }
 
 class CategoryDao {
@@ -160,7 +166,7 @@ class CategoryDao {
       _db.delete('categories', where: 'id = ?', whereArgs: [id]);
 
   Future<int> count() async =>
-      Sqflite.firstIntValue(await _db.rawQuery('SELECT COUNT(*) FROM categories')) ?? 0;
+      _firstIntValue(await _db.rawQuery('SELECT COUNT(*) FROM categories')) ?? 0;
 }
 
 class WalletDao {

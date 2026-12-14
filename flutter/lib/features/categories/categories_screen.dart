@@ -34,7 +34,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = isDark ? ZenTheme.dark : ZenTheme.light;
 
-    final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
+    final categories =
+        ref.watch(categoriesProvider).value ?? const <Category>[];
     final txs = ref.watch(transactionsProvider).value ?? const <Transaction>[];
 
     final counts = <String, int>{};
@@ -42,14 +43,15 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       counts[tx.categoryId] = (counts[tx.categoryId] ?? 0) + 1;
     }
 
-    final visible = [
-      for (final cat in categories)
-        if (cat.type == _tab && !cat.isArchived) cat,
-    ]..sort((a, b) {
-        final aBrand = a.icon.startsWith('brand:') ? 1 : 0;
-        final bBrand = b.icon.startsWith('brand:') ? 1 : 0;
-        return aBrand.compareTo(bBrand);
-      });
+    final visible =
+        [
+          for (final cat in categories)
+            if (cat.type == _tab && !cat.isArchived) cat,
+        ]..sort((a, b) {
+          final aBrand = a.icon.startsWith('brand:') ? 1 : 0;
+          final bBrand = b.icon.startsWith('brand:') ? 1 : 0;
+          return aBrand.compareTo(bBrand);
+        });
 
     return Container(
       color: colors.bg,
@@ -63,11 +65,14 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Categories', style: ZType.headingLarge.copyWith(
-                      fontSize: 28,
-                      height: 34 / 28,
-                      color: colors.text,
-                    )),
+                    Text(
+                      'Categories',
+                      style: ZType.headingLarge.copyWith(
+                        fontSize: 28,
+                        height: 34 / 28,
+                        color: colors.text,
+                      ),
+                    ),
                     GlassIconButton(
                       name: AppIconName.plus,
                       onTap: () => pushCategoryForm(context),
@@ -81,14 +86,20 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: colors.separator, width: 0.5)),
+              border: Border(
+                bottom: BorderSide(color: colors.separator, width: 0.5),
+              ),
             ),
-            child: TypeFilter(value: _tab, onChange: (next) => setState(() => _tab = next)),
+            child: TypeFilter(
+              value: _tab,
+              onChange: (next) => setState(() => _tab = next),
+            ),
           ),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final cardWidth = (constraints.maxWidth - 28 - _cardGap * 2) / 3;
+                final cardWidth =
+                    (constraints.maxWidth - 28 - _cardGap * 2) / 3;
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 120),
                   children: [

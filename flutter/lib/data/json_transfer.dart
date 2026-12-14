@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:sqflite/sqflite.dart' show Database;
+import 'package:sqflite_common/sqlite_api.dart' show Database;
 
 import '../core/format/dates.dart';
 import '../core/utils/ids.dart';

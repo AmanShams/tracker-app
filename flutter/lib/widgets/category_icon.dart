@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../core/theme/tokens.dart';
 import 'app_icon.dart';
 
 /// Port of `components/category-icon.tsx`.
 ///
-/// The old app used @thesvg "glass" glyphs and real brand logos. This port maps
-/// every stored icon key to the closest Material glyph, so no category renders
-/// blank. Exact SVG glyphs are a pending item (see PROGRESS.md).
+/// Brand/category artwork is rendered from the SVGs in `assets/icons/`, which
+/// were copied from the old `components/icons/*.tsx` files. Other keys fall back
+/// to a Material glyph, so no category renders blank.
 class CategoryIcon extends StatelessWidget {
   const CategoryIcon({
     super.key,
@@ -108,9 +109,39 @@ class CategoryIcon extends StatelessWidget {
     'tag-outline': Icons.sell_outlined,
   };
 
+  /// Keys that have a real SVG asset extracted from the old `.tsx` icons.
+  static const Map<String, String> _svgAssets = {
+    'charity-color': 'charity',
+    'entertainment-color': 'entertainment',
+    'family-color': 'family',
+    'food-color': 'food',
+    'freelance-color': 'freelance',
+    'gadgets-color': 'gadgets',
+    'grocery-color': 'grocery',
+    'hamburger-color': 'hamburger',
+    'health-color': 'health',
+    'house-color': 'house',
+    'rent-color': 'rent',
+    'shopping-color': 'shopping',
+    'sparkles-color': 'sparkles',
+    'transport-color': 'transport',
+  };
+
   @override
   Widget build(BuildContext context) {
     final key = name ?? '';
+
+    // Real brand SVG artwork copied from the old app.
+    final svg = _svgAssets[key];
+    if (svg != null) {
+      return SvgPicture.asset(
+        'assets/icons/$svg.svg',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+      );
+    }
+
     if (key.startsWith('brand:')) {
       return BrandGlyph(name: key, size: size, color: color);
     }

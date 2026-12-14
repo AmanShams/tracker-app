@@ -1,5 +1,7 @@
 import 'package:path/path.dart' as p;
-import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common/sqlite_api.dart';
+
+import 'db_factory.dart';
 
 /// Local SQLite database. Fully offline, one file.
 /// WAL mode is not set here to avoid platform-specific issues.
@@ -13,18 +15,21 @@ class AppDatabase {
 
   static Future<Database> open() async {
     if (_db != null) return _db!;
-    final dir = await getDatabasesPath();
+    final factory = dbFactory;
+    final dir = await factory.getDatabasesPath();
     final path = p.join(dir, _fileName);
-    _db = await openDatabase(
+    _db = await factory.openDatabase(
       path,
-      version: _version,
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      onCreate: (db, version) async {
-        await _createV1(db);
-      },
-      onUpgrade: (db, oldVersion, newVersion) async {
-        // v1 is the first schema. Future upgrades go here, one block per step.
-      },
+      options: OpenDatabaseOptions(
+        version: _version,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, version) async {
+          await _createV1(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          // v1 is the first schema. Future upgrades go here, one block per step.
+        },
+      ),
     );
     return _db!;
   }

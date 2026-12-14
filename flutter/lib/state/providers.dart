@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite/sqflite.dart' show Database;
+import 'package:sqflite_common/sqlite_api.dart' show Database;
 
 import '../core/db/app_database.dart';
 import '../data/daos.dart';

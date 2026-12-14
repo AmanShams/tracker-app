@@ -6,7 +6,7 @@ import '../features/add_tx/add_tx_sheet.dart';
 import '../features/categories/categories_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/profile/profile_screen.dart';
-import '../features/placeholders/placeholder_screen.dart';
+import '../features/stats/stats_screen.dart';
 import '../widgets/glass_tab_bar.dart';
 
 /// Shell with an IndexedStack behind a floating glass tab bar. Each tab keeps
@@ -66,10 +66,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/stats',
-              builder: (_, _) => const PlaceholderScreen(
-                title: 'Stats',
-                message: 'Charts and the heatmap are flagged LATER in REQUIREMENTS.md.',
-              ),
+              builder: (_, _) => const StatsScreen(),
             ),
           ],
         ),
