@@ -207,6 +207,26 @@ class TransactionsNotifier extends AsyncNotifier<List<Transaction>> {
     final changed = updated.firstWhere((item) => item.id == id);
     await _dao.upsert(changed);
   }
+
+  Future<void> setStatus(String id, TransactionStatus status) async {
+    final current = state.value ?? const <Transaction>[];
+    final now = DateTime.now().toIso8601String();
+    final updated = [
+      for (final item in current)
+        item.id == id
+            ? item.copyWith(
+                status: status,
+                executedAt: status == TransactionStatus.completed
+                    ? now
+                    : item.executedAt,
+                updatedAt: now,
+              )
+            : item,
+    ];
+    state = AsyncValue.data(updated);
+    final changed = updated.firstWhere((item) => item.id == id);
+    await _dao.upsert(changed);
+  }
 }
 
 final transactionsProvider =

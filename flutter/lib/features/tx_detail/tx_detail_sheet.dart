@@ -16,7 +16,7 @@ import '../add_tx/add_tx_sheet.dart';
 Future<void> showTxDetailSheet(BuildContext context, String txId) {
   return ZenBottomSheet.show(
     context,
-    heightRatio: 0.84,
+    heightRatio: 0.72,
     fitContent: true,
     child: TxDetailSheet(txId: txId),
   );
@@ -64,9 +64,6 @@ class TxDetailSheet extends ConsumerWidget {
     final isIncome = tx.isIncome;
     final statusColor = _statusColor(tx.status, colors);
     final statusLabel = _statusLabel(tx.status);
-    final canComplete =
-        tx.status == TransactionStatus.pending ||
-        tx.status == TransactionStatus.scheduled;
     final iconColor = tx.categoryColor.isEmpty
         ? colors.accent
         : categoryColor(tx.categoryColor);
@@ -97,15 +94,58 @@ class TxDetailSheet extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            GestureDetector(
-              onTap: canComplete
-                  ? () {
-                      HapticFeedback.selectionClick();
-                      ref
-                          .read(transactionsProvider.notifier)
-                          .markCompleted(tx!.id);
-                    }
-                  : null,
+            PopupMenuButton<TransactionStatus>(
+              tooltip: '',
+              color: colors.bg,
+              elevation: 8,
+              offset: const Offset(0, 6),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: glassRim, width: 0.5),
+              ),
+              onSelected: (status) {
+                HapticFeedback.selectionClick();
+                ref
+                    .read(transactionsProvider.notifier)
+                    .setStatus(tx!.id, status);
+              },
+              itemBuilder: (context) => [
+                for (final status in TransactionStatus.values)
+                  PopupMenuItem<TransactionStatus>(
+                    value: status,
+                    height: 44,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: _statusColor(status, colors),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          _statusLabel(status),
+                          style: TextStyle(
+                            fontFamily: ZType.family,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            letterSpacing: -0.2,
+                            color: colors.text,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (status == tx!.status)
+                          Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: colors.text,
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -137,14 +177,12 @@ class TxDetailSheet extends ConsumerWidget {
                         color: statusColor,
                       ),
                     ),
-                    if (canComplete) ...[
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.keyboard_arrow_down,
-                        size: 12,
-                        color: statusColor,
-                      ),
-                    ],
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 12,
+                      color: statusColor,
+                    ),
                   ],
                 ),
               ),

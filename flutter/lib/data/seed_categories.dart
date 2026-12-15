@@ -6,7 +6,7 @@ const List<Category> kSeedCategories = [
   Category(id: '2', name: 'Freelance', icon: 'freelance-color', color: '#4c8ef8', type: CategoryType.income, parentId: null, isSystem: true, isArchived: false, sortOrder: 1, createdAt: 'Apr 19, \'26'),
   Category(id: '3', name: 'Transport', icon: 'transport-color', color: '#faa615', type: CategoryType.expense, parentId: null, isSystem: true, isArchived: false, sortOrder: 2, createdAt: 'Apr 19, \'26'),
   Category(id: '4', name: 'Rent', icon: 'rent-color', color: '#6366F1', type: CategoryType.expense, parentId: null, isSystem: true, isArchived: false, sortOrder: 3, createdAt: 'Apr 19, \'26'),
-  Category(id: '5', name: 'Monthly Hygiene', icon: 'water-outline', color: '#976aff', type: CategoryType.expense, parentId: null, isSystem: true, isArchived: false, sortOrder: 4, createdAt: 'Apr 19, \'26'),
+  Category(id: '5', name: 'Hygiene', icon: 'water-outline', color: '#976aff', type: CategoryType.expense, parentId: null, isSystem: true, isArchived: false, sortOrder: 4, createdAt: 'Apr 19, \'26'),
   Category(id: '6', name: 'Charity', icon: 'charity-color', color: '#c665fe', type: CategoryType.expense, parentId: null, isSystem: true, isArchived: false, sortOrder: 5, createdAt: 'Apr 19, \'26'),
   Category(id: '7', name: 'Food & Dining', icon: 'food-color', color: '#faa615', type: CategoryType.expense, parentId: null, isSystem: true, isArchived: false, sortOrder: 6, createdAt: 'Apr 19, \'26'),
   Category(id: '19', name: 'Grocery', icon: 'grocery-color', color: '#22C55E', type: CategoryType.expense, parentId: null, isSystem: true, isArchived: false, sortOrder: 34, createdAt: 'Apr 19, \'26'),

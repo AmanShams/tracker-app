@@ -295,5 +295,17 @@ class LegacyImporter {
   Future<void> seedDefaultsIfEmpty() async {
     final count = await CategoryDao(_db).count();
     if (count == 0) await CategoryDao(_db).upsertAll(kSeedCategories);
+    await _db.update(
+      'categories',
+      {'name': 'Hygiene'},
+      where: 'id = ? AND name = ?',
+      whereArgs: ['5', 'Monthly Hygiene'],
+    );
+    await _db.update(
+      'transactions',
+      {'category_name': 'Hygiene'},
+      where: 'category_name = ?',
+      whereArgs: ['Monthly Hygiene'],
+    );
   }
 }
