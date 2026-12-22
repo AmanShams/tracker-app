@@ -55,6 +55,10 @@ extension on _Range {
   }
 }
 
+/// Height shared by the tab switch and the range dropdown so both header
+/// pills line up exactly.
+const double _kHeaderPillHeight = 38;
+
 enum _StatsTab { grid, graph, calendar }
 
 extension on _StatsTab {
@@ -149,6 +153,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 const MainHeader(),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     _StatsTabBar(
                       value: _tab,
@@ -161,7 +166,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                         onTap: _openRangeMenu,
                         child: Container(
                           key: _rangeKey,
-                          height: 34,
+                          height: _kHeaderPillHeight,
                           padding: const EdgeInsets.only(left: 12, right: 6),
                           decoration: BoxDecoration(
                             color: isDark
@@ -177,6 +182,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Text(
                                 _range.filterLabel,
@@ -363,7 +369,7 @@ class _StatsTabBar extends StatelessWidget {
     final selectedFg = isDark ? const Color(0xFF111111) : Colors.white;
 
     return Container(
-      height: 34,
+      height: _kHeaderPillHeight,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: isDark ? const Color(0x14FFFFFF) : const Color(0x0A111111),
@@ -387,8 +393,8 @@ class _StatsTabBar extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOut,
-                  width: 40,
-                  height: 28,
+                  width: 44,
+                  height: 32,
                   decoration: BoxDecoration(
                     color: tab == value ? selectedBg : Colors.transparent,
                     borderRadius: BorderRadius.circular(100),
@@ -396,7 +402,7 @@ class _StatsTabBar extends StatelessWidget {
                   alignment: Alignment.center,
                   child: AppIcon(
                     name: tab.icon,
-                    size: 18,
+                    size: 20,
                     color: tab == value ? selectedFg : colors.textSecondary,
                     strokeWidth: tab == value ? 1.5 : 1.3,
                   ),
@@ -1674,9 +1680,11 @@ class _MiniCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rim = isDark ? const Color(0x14FFFFFF) : const Color(0x0D111111);
+    // Strip side padding and the gap below the strip use the same value.
+    const edge = 8.0;
     return Container(
       height: 176,
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.fromLTRB(edge, edge, edge, 0),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF252528) : colors.surface,
         borderRadius: BorderRadius.circular(20),
@@ -1695,7 +1703,15 @@ class _MiniCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: child),
-          if (footer != null) ...[const SizedBox(height: 5), footer!],
+          if (footer != null) ...[
+            const SizedBox(height: 5),
+            // Extra side inset on the strip, bottom gap stays `edge`.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: footer!,
+            ),
+            const SizedBox(height: edge),
+          ],
         ],
       ),
     );
@@ -1808,27 +1824,32 @@ class _HeatmapPainter extends CustomPainter {
       if (value > maxValue) maxValue = value;
     }
     final count = values.length;
-    const gap = 6.0;
+    const gap = 3.0;
+    const maxCell = 34.0;
     final cols = math.max(2, math.sqrt(count).ceil());
     var rows = (count / cols).ceil();
     if (count % cols == 0) rows++;
     final rawWidth = (size.width - gap * (cols - 1)) / cols;
     final rawHeight = (size.height - gap * (rows - 1)) / rows;
-    final cell = math.min(rawWidth, rawHeight).clamp(4.0, 34.0).toDouble();
-    final gridWidth = cols * cell + gap * (cols - 1);
-    final gridHeight = rows * cell + gap * (rows - 1);
+    // Fill the full area when it fits; otherwise use square capped cells and
+    // center them. Either way the inset is equal on left, right and top.
+    final bool capped = math.min(rawWidth, rawHeight) >= maxCell;
+    final cellWidth = capped ? maxCell : math.max(4.0, rawWidth);
+    final cellHeight = capped ? maxCell : math.max(4.0, rawHeight);
+    final gridWidth = cols * cellWidth + gap * (cols - 1);
+    final gridHeight = rows * cellHeight + gap * (rows - 1);
     final left = (size.width - gridWidth) / 2;
-    final availableHeight = math.max(0.0, size.height - gridHeight);
-    final top = left <= availableHeight ? left : availableHeight / 2;
+    final top = (size.height - gridHeight) / 2;
+    final radius = Radius.circular(math.min(cellWidth, cellHeight) * 0.26);
     final paint = Paint();
     for (var i = 0; i < count; i++) {
       final col = i % cols;
       final row = i ~/ cols;
       final rect = Rect.fromLTWH(
-        left + col * (cell + gap),
-        top + row * (cell + gap),
-        cell,
-        cell,
+        left + col * (cellWidth + gap),
+        top + row * (cellHeight + gap),
+        cellWidth,
+        cellHeight,
       );
       final value = values[i];
       if (value <= 0 || maxValue <= 0) {
@@ -1838,17 +1859,14 @@ class _HeatmapPainter extends CustomPainter {
         final alpha = isDark ? 0.26 + 0.74 * t : 0.18 + 0.82 * t;
         paint.color = color.withValues(alpha: alpha);
       }
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, Radius.circular(cell * 0.26)),
-        paint,
-      );
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), paint);
     }
 
     final label = peakLabel;
     if (label == null || label.isEmpty) return;
     final lastRowCount = count - (rows - 1) * cols;
     final gridRight = left + gridWidth;
-    final areaLeft = left + lastRowCount * (cell + gap);
+    final areaLeft = left + lastRowCount * (cellWidth + gap);
     final areaWidth = gridRight - areaLeft;
     if (areaWidth <= 0) return;
     final textPainter = TextPainter(
@@ -1859,9 +1877,9 @@ class _HeatmapPainter extends CustomPainter {
     final scale = math.min(1.0, areaWidth / math.max(textPainter.width, 1));
     final textWidth = textPainter.width * scale;
     final textHeight = textPainter.height * scale;
-    final lastRowTop = top + (rows - 1) * (cell + gap);
+    final lastRowTop = top + (rows - 1) * (cellHeight + gap);
     final dx = areaLeft + (areaWidth - textWidth) / 2;
-    final dy = lastRowTop + (cell - textHeight) / 2;
+    final dy = lastRowTop + (cellHeight - textHeight) / 2;
     canvas.save();
     canvas.translate(dx, dy);
     canvas.scale(scale);
