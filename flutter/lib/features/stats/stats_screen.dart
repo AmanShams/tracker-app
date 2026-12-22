@@ -919,57 +919,70 @@ class _TrendGraphState extends State<_TrendGraph> {
                 }
               }
 
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (details) => selectAt(details.localPosition),
-                onPanDown: (details) => selectAt(details.localPosition),
-                onPanUpdate: (details) => selectAt(details.localPosition),
-                child: CustomPaint(
-                  size: size,
-                  painter: _TrendChartPainter(
-                    geometry: geometry,
-                    selected: selectedIndex,
-                    series: series,
-                    bucket: bucket,
-                    gridColor: colors.border.withValues(
-                      alpha: isDark ? 0.6 : 0.9,
+              final selectedDot = Offset(
+                geometry.xAt(selectedIndex),
+                geometry.yAt(series.last.value(selectedPoint)),
+              );
+
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (details) => selectAt(details.localPosition),
+                      onPanDown: (details) => selectAt(details.localPosition),
+                      onPanUpdate: (details) => selectAt(details.localPosition),
+                      child: CustomPaint(
+                        size: size,
+                        painter: _TrendChartPainter(
+                          geometry: geometry,
+                          selected: selectedIndex,
+                          series: series,
+                          bucket: bucket,
+                          gridColor: colors.border.withValues(
+                            alpha: isDark ? 0.6 : 0.9,
+                          ),
+                          labelColor: colors.textSecondary,
+                          backgroundColor: colors.bg,
+                          isDark: isDark,
+                        ),
+                      ),
                     ),
-                    labelColor: colors.textSecondary,
-                    backgroundColor: colors.bg,
-                    isDark: isDark,
                   ),
-                ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomSingleChildLayout(
+                        delegate: _ChartPillLayout(dot: selectedDot),
+                        child: _ChartPill(
+                          point: selectedPoint,
+                          bucket: bucket,
+                          isDark: isDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               );
             },
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(
-                _pointTitle(selectedPoint.date, bucket),
-                style: ZType.statLabel.copyWith(color: colors.textSecondary),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  for (var i = 0; i < series.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: _GraphMetric(
-                        label: series[i].label,
-                        value: series[i].value(selectedPoint),
-                        color: series[i].color,
-                        symbol: widget.symbol,
-                        colors: colors,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              for (var i = 0; i < series.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: _GraphMetric(
+                    label: series[i].label,
+                    value: series[i].value(selectedPoint),
+                    color: series[i].color,
+                    symbol: widget.symbol,
+                    colors: colors,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -996,19 +1009,114 @@ class _GraphMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(label, style: ZType.caption.copyWith(color: colors.textSecondary)),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: ZType.caption.copyWith(color: colors.textSecondary),
+        ),
         const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+          alignment: Alignment.center,
           child: Text(
             _graphMoney(value, symbol),
+            textAlign: TextAlign.center,
             style: ZType.filterActive.copyWith(fontSize: 13, color: color),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ChartPillLayout extends SingleChildLayoutDelegate {
+  const _ChartPillLayout({required this.dot});
+
+  final Offset dot;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    return BoxConstraints(maxWidth: math.max(0, constraints.maxWidth - 16));
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    const gap = 14.0;
+    final maxLeft = math.max(8.0, size.width - childSize.width - 8);
+    final dx = (dot.dx - childSize.width / 2).clamp(8.0, maxLeft).toDouble();
+    var dy = dot.dy - childSize.height - gap;
+    if (dy < 4) {
+      dy = dot.dy + gap;
+    }
+    final maxTop = math.max(4.0, size.height - childSize.height - 4);
+    dy = dy.clamp(4.0, maxTop).toDouble();
+    return Offset(dx, dy);
+  }
+
+  @override
+  bool shouldRelayout(covariant _ChartPillLayout oldDelegate) =>
+      oldDelegate.dot != dot;
+}
+
+class _ChartPill extends StatelessWidget {
+  const _ChartPill({
+    required this.point,
+    required this.bucket,
+    required this.isDark,
+  });
+
+  final _TrendPoint point;
+  final _GraphBucket bucket;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = isDark ? ZenTheme.dark : ZenTheme.light;
+    final radius = BorderRadius.circular(100);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xB31C1C1E) : const Color(0xB3FFFFFF),
+              borderRadius: radius,
+              border: Border.all(
+                color: isDark
+                    ? const Color(0x29FFFFFF)
+                    : const Color(0x1A111111),
+                width: 0.5,
+              ),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                _pointTitle(point.date, bucket),
+                textAlign: TextAlign.center,
+                style: ZType.caption.copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: colors.text,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
