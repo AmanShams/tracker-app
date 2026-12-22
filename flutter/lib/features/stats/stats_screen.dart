@@ -39,6 +39,10 @@ extension on _Range {
     _Range.all => 'All time',
   };
 
+  String get filterLabel => this == _Range.month
+      ? '$label · ${_kFullMonths[DateTime.now().month - 1]}'
+      : label;
+
   DateTime? get cutoff {
     final now = DateTime.now();
     return switch (this) {
@@ -174,7 +178,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                _range.label,
+                                _range.filterLabel,
                                 style: ZType.filterInactive.copyWith(
                                   fontSize: 12,
                                   color: colors.text,
@@ -329,6 +333,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           colors: colors,
           isDark: isDark,
         ),
+        const SizedBox(height: 18),
+        _GraphCards(txs: txs, range: _range, colors: colors, isDark: isDark),
       ],
     );
   }
@@ -679,6 +685,21 @@ _GraphBucket _bucketFor(_Range range) => switch (range) {
   _Range.year || _Range.all => _GraphBucket.month,
 };
 
+const List<String> _kFullMonths = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 const List<String> _kShortMonths = [
   'Jan',
   'Feb',
@@ -971,18 +992,23 @@ class _TrendGraphState extends State<_TrendGraph> {
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Row(
             children: [
-              for (var i = 0; i < series.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
+              for (var i = 0; i < series.length; i++)
                 Expanded(
-                  child: _GraphMetric(
-                    label: series[i].label,
-                    value: series[i].value(selectedPoint),
-                    color: series[i].color,
-                    symbol: widget.symbol,
-                    colors: colors,
+                  child: Align(
+                    alignment: switch (i) {
+                      0 => Alignment.centerLeft,
+                      1 => Alignment.center,
+                      _ => Alignment.centerRight,
+                    },
+                    child: _GraphMetric(
+                      label: series[i].label,
+                      value: series[i].value(selectedPoint),
+                      color: series[i].color,
+                      symbol: widget.symbol,
+                      colors: colors,
+                    ),
                   ),
                 ),
-              ],
             ],
           ),
         ),
@@ -1404,4 +1430,374 @@ class _TrendChartPainter extends CustomPainter {
       old.backgroundColor != backgroundColor ||
       old.isDark != isDark ||
       old.bucket != bucket;
+}
+
+class _GraphCards extends StatelessWidget {
+  const _GraphCards({
+    required this.txs,
+    required this.range,
+    required this.colors,
+    required this.isDark,
+  });
+
+  final List<Transaction> txs;
+  final _Range range;
+  final ZenColors colors;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final points = _buildTrendPoints(txs, range);
+    final bucket = _bucketFor(range);
+    var expensePeakIndex = -1;
+    var expensePeakValue = 0.0;
+    var incomePeakIndex = -1;
+    var incomePeakValue = 0.0;
+    for (var i = 0; i < points.length; i++) {
+      if (points[i].expense > expensePeakValue) {
+        expensePeakValue = points[i].expense;
+        expensePeakIndex = i;
+      }
+      if (points[i].income > incomePeakValue) {
+        incomePeakValue = points[i].income;
+        incomePeakIndex = i;
+      }
+    }
+    final expensePace = <double>[];
+    final incomePace = <double>[];
+    var runningExpense = 0.0;
+    var runningIncome = 0.0;
+    for (final point in points) {
+      runningExpense += point.expense;
+      runningIncome += point.income;
+      expensePace.add(runningExpense);
+      incomePace.add(runningIncome);
+    }
+    final startLabel = _pointTickLabel(points.first.date, bucket, first: true);
+    final endLabel = _pointTickLabel(points.last.date, bucket, first: false);
+    final trailingStyle = ZType.caption.copyWith(
+      fontSize: 10,
+      fontWeight: FontWeight.w600,
+      color: colors.textSecondary,
+    );
+    final footerStyle = ZType.caption.copyWith(
+      fontSize: 9,
+      color: colors.textSecondary,
+    );
+    final track = isDark ? const Color(0x1FFFFFFF) : const Color(0x0F111111);
+
+    Widget paceCard(List<double> values, Color color) {
+      return _MiniCard(
+        colors: colors,
+        isDark: isDark,
+        footer: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(startLabel, style: footerStyle),
+            Text(endLabel, style: footerStyle),
+          ],
+        ),
+        child: SizedBox.expand(
+          child: CustomPaint(
+            painter: _PacePainter(
+              values: values,
+              color: color,
+              gridColor: isDark
+                  ? const Color(0x14FFFFFF)
+                  : const Color(0x0F111111),
+              isDark: isDark,
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget heatmapCard({
+      required List<double> values,
+      required Color color,
+      required int peakIndex,
+    }) {
+      return _MiniCard(
+        colors: colors,
+        isDark: isDark,
+        footer: Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(100),
+                  gradient: LinearGradient(
+                    colors: [
+                      color.withValues(alpha: isDark ? 0.22 : 0.16),
+                      color,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (peakIndex >= 0) ...[
+              const SizedBox(width: 6),
+              Text(
+                'Peak ${_shortPointLabel(points[peakIndex].date, bucket)}',
+                style: trailingStyle,
+              ),
+            ],
+          ],
+        ),
+        child: SizedBox.expand(
+          child: CustomPaint(
+            painter: _HeatmapPainter(
+              values: values,
+              color: color,
+              track: track,
+              isDark: isDark,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: paceCard(expensePace, colors.red)),
+            const SizedBox(width: 10),
+            Expanded(child: paceCard(incomePace, colors.green)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: heatmapCard(
+                values: [for (final point in points) point.expense],
+                color: colors.red,
+                peakIndex: expensePeakIndex,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: heatmapCard(
+                values: [for (final point in points) point.income],
+                color: colors.green,
+                peakIndex: incomePeakIndex,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _MiniCard extends StatelessWidget {
+  const _MiniCard({
+    required this.child,
+    required this.colors,
+    required this.isDark,
+    this.footer,
+  });
+
+  final Widget child;
+  final ZenColors colors;
+  final bool isDark;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final rim = isDark ? const Color(0x14FFFFFF) : const Color(0x0D111111);
+    return Container(
+      height: 176,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF252528) : colors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: rim, width: 0.5),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 16,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: child),
+          if (footer != null) ...[const SizedBox(height: 5), footer!],
+        ],
+      ),
+    );
+  }
+}
+
+class _PacePainter extends CustomPainter {
+  const _PacePainter({
+    required this.values,
+    required this.color,
+    required this.gridColor,
+    required this.isDark,
+  });
+
+  final List<double> values;
+  final Color color;
+  final Color gridColor;
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    final plot = Rect.fromLTRB(2, 5, size.width - 2, size.height - 3);
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 0.5
+      ..style = PaintingStyle.stroke;
+    for (var i = 0; i < 3; i++) {
+      final y = plot.top + plot.height * i / 2;
+      canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), gridPaint);
+    }
+    var maxValue = 0.0;
+    for (final value in values) {
+      if (value > maxValue) maxValue = value;
+    }
+    if (maxValue <= 0) maxValue = 1;
+    final maxY = maxValue * 1.08;
+    final offsets = <Offset>[
+      for (var i = 0; i < values.length; i++)
+        Offset(
+          values.length <= 1
+              ? plot.center.dx
+              : plot.left + plot.width * i / (values.length - 1),
+          plot.bottom - (values[i] / maxY) * plot.height,
+        ),
+    ];
+    canvas.save();
+    canvas.clipRect(plot);
+    if (offsets.length == 1) {
+      canvas.drawCircle(offsets.first, 3, Paint()..color = color);
+    } else {
+      final line = _smoothLinePath(offsets);
+      final area = Path.from(line)
+        ..lineTo(plot.right, plot.bottom)
+        ..lineTo(plot.left, plot.bottom)
+        ..close();
+      canvas.drawPath(
+        area,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset(0, plot.top),
+            Offset(0, plot.bottom),
+            [
+              color.withValues(alpha: isDark ? 0.36 : 0.22),
+              color.withValues(alpha: 0),
+            ],
+          ),
+      );
+      canvas.drawPath(
+        line,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = color.withValues(alpha: isDark ? 0.22 : 0.16)
+          ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 3),
+      );
+      canvas.drawPath(
+        line,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = color,
+      );
+      final last = offsets.last;
+      canvas.drawCircle(last, 3.2, Paint()..color = color);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _PacePainter oldDelegate) =>
+      oldDelegate.values != values ||
+      oldDelegate.color != color ||
+      oldDelegate.gridColor != gridColor ||
+      oldDelegate.isDark != isDark;
+}
+
+String _shortPointLabel(DateTime date, _GraphBucket bucket) {
+  final month = _kShortMonths[date.month - 1];
+  return bucket == _GraphBucket.month ? month : '$month ${date.day}';
+}
+
+class _HeatmapPainter extends CustomPainter {
+  const _HeatmapPainter({
+    required this.values,
+    required this.color,
+    required this.track,
+    required this.isDark,
+  });
+
+  final List<double> values;
+  final Color color;
+  final Color track;
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    var maxValue = 0.0;
+    for (final value in values) {
+      if (value > maxValue) maxValue = value;
+    }
+    final count = values.length;
+    const gap = 3.0;
+    final cols = math.sqrt(count).ceil();
+    final rows = (count / cols).ceil();
+    final rawWidth = (size.width - gap * (cols - 1)) / cols;
+    final rawHeight = (size.height - gap * (rows - 1)) / rows;
+    final cell = math.min(rawWidth, rawHeight).clamp(4.0, 34.0).toDouble();
+    final gridWidth = cols * cell + gap * (cols - 1);
+    final gridHeight = rows * cell + gap * (rows - 1);
+    final left = (size.width - gridWidth) / 2;
+    final top = (size.height - gridHeight) / 2;
+    final paint = Paint();
+    for (var i = 0; i < count; i++) {
+      final col = i % cols;
+      final row = i ~/ cols;
+      final rect = Rect.fromLTWH(
+        left + col * (cell + gap),
+        top + row * (cell + gap),
+        cell,
+        cell,
+      );
+      final value = values[i];
+      if (value <= 0 || maxValue <= 0) {
+        paint.color = track;
+      } else {
+        final t = math.pow(value / maxValue, 0.55).toDouble();
+        final alpha = isDark ? 0.26 + 0.74 * t : 0.18 + 0.82 * t;
+        paint.color = color.withValues(alpha: alpha);
+      }
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, Radius.circular(cell * 0.26)),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeatmapPainter oldDelegate) =>
+      oldDelegate.values != values ||
+      oldDelegate.color != color ||
+      oldDelegate.track != track ||
+      oldDelegate.isDark != isDark;
 }
