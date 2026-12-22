@@ -11,6 +11,9 @@ enum AppIconName {
   tag,
   history,
   chart,
+  grid,
+  graph,
+  calendar,
   user,
   plus,
   close,
@@ -157,6 +160,60 @@ class _AppIconPainter extends CustomPainter {
             ..drawLine(const Offset(8, 12), const Offset(8, 5.5), stroke)
             ..drawLine(const Offset(11.75, 12), const Offset(11.75, 3), stroke);
         }
+      case AppIconName.grid:
+        for (final left in const [2.5, 8.75]) {
+          for (final top in const [2.5, 8.75]) {
+            canvas.drawRRect(
+              RRect.fromRectAndRadius(
+                Rect.fromLTWH(left, top, 4.75, 4.75),
+                const Radius.circular(1.4),
+              ),
+              stroke,
+            );
+          }
+        }
+      case AppIconName.graph:
+        canvas
+          ..drawLine(
+            const Offset(2.75, 2.75),
+            const Offset(2.75, 13.25),
+            stroke,
+          )
+          ..drawLine(
+            const Offset(2.75, 13.25),
+            const Offset(13.25, 13.25),
+            stroke,
+          )
+          ..drawPath(
+            Path()
+              ..moveTo(4.25, 10.75)
+              ..lineTo(6.75, 7)
+              ..lineTo(9, 9)
+              ..lineTo(12.25, 4.5),
+            stroke,
+          );
+      case AppIconName.calendar:
+        canvas
+          ..drawRRect(
+            RRect.fromRectAndRadius(
+              const Rect.fromLTWH(2.75, 4, 10.5, 9.5),
+              const Radius.circular(2),
+            ),
+            stroke,
+          )
+          ..drawLine(
+            const Offset(2.75, 6.75),
+            const Offset(13.25, 6.75),
+            stroke,
+          )
+          ..drawLine(const Offset(5.5, 2.75), const Offset(5.5, 5), stroke)
+          ..drawLine(const Offset(10.5, 2.75), const Offset(10.5, 5), stroke);
+        canvas
+          ..drawCircle(const Offset(5.5, 9.25), 0.55, fill)
+          ..drawCircle(const Offset(8, 9.25), 0.55, fill)
+          ..drawCircle(const Offset(10.5, 9.25), 0.55, fill)
+          ..drawCircle(const Offset(5.5, 11.25), 0.55, fill)
+          ..drawCircle(const Offset(8, 11.25), 0.55, fill);
       case AppIconName.user:
         if (filled) {
           canvas.drawCircle(const Offset(8, 5), 2.75, fill);

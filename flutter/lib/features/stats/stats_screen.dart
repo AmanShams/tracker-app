@@ -1,13 +1,16 @@
-import 'dart:ui';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/format/dates.dart';
 import '../../core/format/money.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/theme/typography.dart';
 import '../../models/transaction.dart';
 import '../../state/providers.dart';
+import '../../widgets/animated_scale.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/category_icon.dart';
 import '../../widgets/main_header.dart';
@@ -47,8 +50,25 @@ extension on _Range {
   }
 }
 
+enum _StatsTab { grid, graph, calendar }
+
+extension on _StatsTab {
+  AppIconName get icon => switch (this) {
+    _StatsTab.grid => AppIconName.grid,
+    _StatsTab.graph => AppIconName.graph,
+    _StatsTab.calendar => AppIconName.calendar,
+  };
+
+  String get label => switch (this) {
+    _StatsTab.grid => 'Grid view',
+    _StatsTab.graph => 'Graph view',
+    _StatsTab.calendar => 'Calendar view',
+  };
+}
+
 class _StatsScreenState extends ConsumerState<StatsScreen> {
   _Range _range = _Range.month;
+  _StatsTab _tab = _StatsTab.grid;
   final GlobalKey _rangeKey = GlobalKey();
 
   DateTime? _parseDate(String raw) {
@@ -125,52 +145,51 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Stats',
-                      style: ZType.headingLarge.copyWith(
-                        fontSize: 28,
-                        height: 34 / 28,
-                        color: colors.text,
-                      ),
+                    _StatsTabBar(
+                      value: _tab,
+                      colors: colors,
+                      isDark: isDark,
+                      onChanged: (tab) => setState(() => _tab = tab),
                     ),
-                    GestureDetector(
-                      onTap: _openRangeMenu,
-                      child: Container(
-                        key: _rangeKey,
-                        height: 34,
-                        padding: const EdgeInsets.only(left: 12, right: 6),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0x14FFFFFF)
-                              : const Color(0x0A111111),
-                          borderRadius: BorderRadius.circular(100),
-                          border: Border.all(
+                    if (_tab != _StatsTab.calendar)
+                      GestureDetector(
+                        onTap: _openRangeMenu,
+                        child: Container(
+                          key: _rangeKey,
+                          height: 34,
+                          padding: const EdgeInsets.only(left: 12, right: 6),
+                          decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0x29FFFFFF)
-                                : const Color(0x14111111),
-                            width: 0.5,
+                                ? const Color(0x14FFFFFF)
+                                : const Color(0x0A111111),
+                            borderRadius: BorderRadius.circular(100),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0x29FFFFFF)
+                                  : const Color(0x14111111),
+                              width: 0.5,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _range.label,
+                                style: ZType.filterInactive.copyWith(
+                                  fontSize: 12,
+                                  color: colors.text,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 16,
+                                color: colors.textSecondary,
+                              ),
+                            ],
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _range.label,
-                              style: ZType.filterInactive.copyWith(
-                                fontSize: 12,
-                                color: colors.text,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 16,
-                              color: colors.textSecondary,
-                            ),
-                          ],
-                        ),
                       ),
-                    ),
                   ],
                 ),
               ],
@@ -192,71 +211,234 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               ),
               data: (all) {
                 final txs = _inRange(all);
-                final income = txs.where((t) => t.isIncome).toList();
-                final expense = txs.where((t) => !t.isIncome).toList();
-
-                if (txs.isEmpty) {
-                  return Center(
-                    child: Text(
-                      'No data for this range',
-                      style: ZType.body.copyWith(color: colors.textTertiary),
-                    ),
-                  );
-                }
-
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    const headerAndGap = 32.0 * 2 + 20;
-                    const bottomClearance = 90.0;
-                    final mapsTotal =
-                        constraints.maxHeight -
-                        headerAndGap -
-                        bottomClearance;
-                    if (mapsTotal < 220) {
-                      return ListView(
-                        padding: const EdgeInsets.only(bottom: 90),
-                        children: [
-                          _TreemapSection(
-                            title: 'Expense',
-                            txs: expense,
-                            symbol: symbol,
-                            colors: colors,
-                            mapHeight: 320,
-                          ),
-                          const SizedBox(height: 20),
-                          _TreemapSection(
-                            title: 'Income',
-                            txs: income,
-                            symbol: symbol,
-                            colors: colors,
-                            mapHeight: 240,
-                          ),
-                        ],
-                      );
-                    }
-                    return Column(
-                      children: [
-                        _TreemapSection(
-                          title: 'Expense',
-                          txs: expense,
-                          symbol: symbol,
-                          colors: colors,
-                          mapHeight: mapsTotal * 4 / 7,
-                        ),
-                        const SizedBox(height: 20),
-                        _TreemapSection(
-                          title: 'Income',
-                          txs: income,
-                          symbol: symbol,
-                          colors: colors,
-                          mapHeight: mapsTotal * 3 / 7,
-                        ),
-                      ],
-                    );
-                  },
-                );
+                return switch (_tab) {
+                  _StatsTab.grid => _buildGrid(
+                    txs,
+                    symbol: symbol,
+                    colors: colors,
+                  ),
+                  _StatsTab.graph => _buildGraph(
+                    txs,
+                    symbol: symbol,
+                    colors: colors,
+                    isDark: isDark,
+                  ),
+                  _StatsTab.calendar => _CalendarPlaceholder(
+                    colors: colors,
+                    isDark: isDark,
+                  ),
+                };
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGrid(
+    List<Transaction> txs, {
+    required String symbol,
+    required ZenColors colors,
+  }) {
+    final income = txs.where((t) => t.isIncome).toList();
+    final expense = txs.where((t) => !t.isIncome).toList();
+
+    if (txs.isEmpty) {
+      return Center(
+        child: Text(
+          'No data for this range',
+          style: ZType.body.copyWith(color: colors.textTertiary),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const headerAndGap = 32.0 * 2 + 20;
+        const bottomClearance = 90.0;
+        final mapsTotal =
+            constraints.maxHeight - headerAndGap - bottomClearance;
+        if (mapsTotal < 220) {
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 90),
+            children: [
+              _TreemapSection(
+                title: 'Expense',
+                txs: expense,
+                symbol: symbol,
+                colors: colors,
+                mapHeight: 320,
+              ),
+              const SizedBox(height: 20),
+              _TreemapSection(
+                title: 'Income',
+                txs: income,
+                symbol: symbol,
+                colors: colors,
+                mapHeight: 240,
+              ),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            _TreemapSection(
+              title: 'Expense',
+              txs: expense,
+              symbol: symbol,
+              colors: colors,
+              mapHeight: mapsTotal * 4 / 7,
+            ),
+            const SizedBox(height: 20),
+            _TreemapSection(
+              title: 'Income',
+              txs: income,
+              symbol: symbol,
+              colors: colors,
+              mapHeight: mapsTotal * 3 / 7,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildGraph(
+    List<Transaction> txs, {
+    required String symbol,
+    required ZenColors colors,
+    required bool isDark,
+  }) {
+    if (txs.isEmpty) {
+      return Center(
+        child: Text(
+          'No data for this range',
+          style: ZType.body.copyWith(color: colors.textTertiary),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 120),
+      children: [
+        _TrendGraph(
+          txs: txs,
+          range: _range,
+          symbol: symbol,
+          colors: colors,
+          isDark: isDark,
+        ),
+      ],
+    );
+  }
+}
+
+/// Three-icon switch that replaces the old "Stats" title.
+class _StatsTabBar extends StatelessWidget {
+  const _StatsTabBar({
+    required this.value,
+    required this.colors,
+    required this.isDark,
+    required this.onChanged,
+  });
+
+  final _StatsTab value;
+  final ZenColors colors;
+  final bool isDark;
+  final ValueChanged<_StatsTab> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final rim = isDark ? const Color(0x29FFFFFF) : const Color(0x14111111);
+    final selectedBg = isDark ? Colors.white : const Color(0xFF111111);
+    final selectedFg = isDark ? const Color(0xFF111111) : Colors.white;
+
+    return Container(
+      height: 34,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0x14FFFFFF) : const Color(0x0A111111),
+        borderRadius: BorderRadius.circular(100),
+        border: Border.all(color: rim, width: 0.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final tab in _StatsTab.values) ...[
+            if (tab != _StatsTab.values.first) const SizedBox(width: 2),
+            Semantics(
+              button: true,
+              selected: tab == value,
+              label: tab.label,
+              child: AnimatedScaleTap(
+                haptic: true,
+                onTap: () {
+                  if (tab != value) onChanged(tab);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  width: 40,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: tab == value ? selectedBg : Colors.transparent,
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                  alignment: Alignment.center,
+                  child: AppIcon(
+                    name: tab.icon,
+                    size: 18,
+                    color: tab == value ? selectedFg : colors.textSecondary,
+                    strokeWidth: tab == value ? 1.5 : 1.3,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CalendarPlaceholder extends StatelessWidget {
+  const _CalendarPlaceholder({required this.colors, required this.isDark});
+
+  final ZenColors colors;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 68,
+            height: 68,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: softSurface(isDark),
+              shape: BoxShape.circle,
+              border: Border.all(color: softBorder(isDark), width: 0.5),
+            ),
+            child: AppIcon(
+              name: AppIconName.calendar,
+              size: 30,
+              color: colors.textSecondary,
+              strokeWidth: 1.4,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Calendar view',
+            style: ZType.headingMedium.copyWith(color: colors.text),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Coming next',
+            style: ZType.txSubtitle.copyWith(color: colors.textSecondary),
           ),
         ],
       ),
@@ -314,7 +496,7 @@ class _RangeMenu extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(24),
                       child: BackdropFilter(
-                        filter: ImageFilter.blur(
+                        filter: ui.ImageFilter.blur(
                           sigmaX: isDark ? 18 : 12,
                           sigmaY: isDark ? 18 : 12,
                         ),
@@ -487,4 +669,708 @@ class _Group {
   final String icon;
   final String color;
   double amount = 0;
+}
+
+enum _GraphBucket { day, week, month }
+
+_GraphBucket _bucketFor(_Range range) => switch (range) {
+  _Range.month => _GraphBucket.day,
+  _Range.threeMonths => _GraphBucket.week,
+  _Range.year || _Range.all => _GraphBucket.month,
+};
+
+const List<String> _kShortMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+String _twoDigitYear(DateTime date) =>
+    (date.year % 100).toString().padLeft(2, '0');
+
+String _pointTitle(DateTime date, _GraphBucket bucket) {
+  final month = _kShortMonths[date.month - 1];
+  return bucket == _GraphBucket.month
+      ? '$month ${date.year}'
+      : '$month ${date.day}';
+}
+
+String _pointTickLabel(
+  DateTime date,
+  _GraphBucket bucket, {
+  required bool first,
+}) {
+  final month = _kShortMonths[date.month - 1];
+  if (bucket == _GraphBucket.month) {
+    if (date.month == 1 || (first && date.year != DateTime.now().year)) {
+      return "$month '${_twoDigitYear(date)}";
+    }
+    return month;
+  }
+  return '$month ${date.day}';
+}
+
+String _graphMoney(double value, String symbol) {
+  final abs = grouped(value.abs());
+  return value < 0 ? '−$symbol $abs' : '$symbol $abs';
+}
+
+class _TrendPoint {
+  const _TrendPoint({
+    required this.date,
+    required this.income,
+    required this.expense,
+  });
+
+  final DateTime date;
+  final double income;
+  final double expense;
+
+  double get net => income - expense;
+}
+
+class _TrendSeries {
+  const _TrendSeries({
+    required this.label,
+    required this.color,
+    required this.value,
+  });
+
+  final String label;
+  final Color color;
+  final double Function(_TrendPoint point) value;
+}
+
+List<_TrendPoint> _buildTrendPoints(List<Transaction> txs, _Range range) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final dated = <(DateTime, Transaction)>[];
+  for (final tx in txs) {
+    final parsed = parseZenDate(tx.date);
+    if (parsed == null) continue;
+    dated.add((DateTime(parsed.year, parsed.month, parsed.day), tx));
+  }
+
+  final bucket = _bucketFor(range);
+  late DateTime start;
+  switch (range) {
+    case _Range.month:
+      start = DateTime(now.year, now.month, 1);
+    case _Range.threeMonths:
+      start = DateTime(now.year, now.month - 2, 1);
+    case _Range.year:
+      start = DateTime(now.year, 1, 1);
+    case _Range.all:
+      if (dated.isEmpty) {
+        start = DateTime(now.year, now.month, 1);
+      } else {
+        var earliest = dated.first.$1;
+        for (final item in dated.skip(1)) {
+          if (item.$1.isBefore(earliest)) earliest = item.$1;
+        }
+        start = DateTime(earliest.year, earliest.month, 1);
+      }
+  }
+
+  final bucketStarts = <DateTime>[];
+  if (bucket == _GraphBucket.day) {
+    for (
+      var date = start;
+      !date.isAfter(today);
+      date = DateTime(date.year, date.month, date.day + 1)
+    ) {
+      bucketStarts.add(date);
+    }
+  } else if (bucket == _GraphBucket.week) {
+    for (
+      var date = start;
+      !date.isAfter(today);
+      date = DateTime(date.year, date.month, date.day + 7)
+    ) {
+      bucketStarts.add(date);
+    }
+  } else {
+    final endMonth = DateTime(today.year, today.month, 1);
+    for (
+      var date = start;
+      !date.isAfter(endMonth);
+      date = DateTime(date.year, date.month + 1, 1)
+    ) {
+      bucketStarts.add(date);
+    }
+  }
+  if (bucketStarts.isEmpty) bucketStarts.add(start);
+
+  final income = List<double>.filled(bucketStarts.length, 0);
+  final expense = List<double>.filled(bucketStarts.length, 0);
+  for (final (date, tx) in dated) {
+    final index = switch (bucket) {
+      _GraphBucket.day => date.difference(start).inDays,
+      _GraphBucket.week => date.difference(start).inDays ~/ 7,
+      _GraphBucket.month =>
+        (date.year - start.year) * 12 + (date.month - start.month),
+    };
+    if (index < 0 || index >= bucketStarts.length) continue;
+    if (tx.isIncome) {
+      income[index] += tx.amount;
+    } else {
+      expense[index] += tx.amount;
+    }
+  }
+
+  return [
+    for (var i = 0; i < bucketStarts.length; i++)
+      _TrendPoint(
+        date: bucketStarts[i],
+        income: income[i],
+        expense: expense[i],
+      ),
+  ];
+}
+
+class _TrendGraph extends StatefulWidget {
+  const _TrendGraph({
+    required this.txs,
+    required this.range,
+    required this.symbol,
+    required this.colors,
+    required this.isDark,
+  });
+
+  final List<Transaction> txs;
+  final _Range range;
+  final String symbol;
+  final ZenColors colors;
+  final bool isDark;
+
+  @override
+  State<_TrendGraph> createState() => _TrendGraphState();
+}
+
+class _TrendGraphState extends State<_TrendGraph> {
+  late List<_TrendPoint> _points;
+  int? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _points = _buildTrendPoints(widget.txs, widget.range);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TrendGraph oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.range != widget.range || oldWidget.txs != widget.txs) {
+      _points = _buildTrendPoints(widget.txs, widget.range);
+      _selected = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = widget.colors;
+    final isDark = widget.isDark;
+    final points = _points;
+    final selectedIndex = (_selected ?? points.length - 1)
+        .clamp(0, points.length - 1)
+        .toInt();
+    final selectedPoint = points[selectedIndex];
+    final bucket = _bucketFor(widget.range);
+    final series = <_TrendSeries>[
+      _TrendSeries(
+        label: 'Income',
+        color: colors.green,
+        value: (point) => point.income,
+      ),
+      _TrendSeries(
+        label: 'Expense',
+        color: colors.red,
+        value: (point) => point.expense,
+      ),
+      _TrendSeries(
+        label: 'Net',
+        color: colors.accent,
+        value: (point) => point.net,
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: colors.border.withValues(alpha: isDark ? 0.75 : 0.9),
+          width: 0.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Cash flow',
+                style: ZType.headingMedium.copyWith(color: colors.text),
+              ),
+              const Spacer(),
+              Text(
+                'Tap to inspect',
+                style: ZType.caption.copyWith(color: colors.textTertiary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              for (final item in series)
+                _LegendDot(
+                  label: item.label,
+                  color: item.color,
+                  colors: colors,
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 228,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final size = Size(constraints.maxWidth, 228);
+                final geometry = _TrendGeometry(size: size, points: points);
+                void selectAt(Offset local) {
+                  final index = geometry.nearestIndex(local.dx);
+                  if (_selected != index) {
+                    setState(() => _selected = index);
+                  }
+                }
+
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (details) => selectAt(details.localPosition),
+                  onPanDown: (details) => selectAt(details.localPosition),
+                  onPanUpdate: (details) => selectAt(details.localPosition),
+                  child: CustomPaint(
+                    size: size,
+                    painter: _TrendChartPainter(
+                      geometry: geometry,
+                      selected: selectedIndex,
+                      series: series,
+                      bucket: bucket,
+                      gridColor: colors.border.withValues(
+                        alpha: isDark ? 0.6 : 0.9,
+                      ),
+                      labelColor: colors.textSecondary,
+                      backgroundColor: colors.surface,
+                      isDark: isDark,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            decoration: BoxDecoration(
+              color: softSurface(isDark),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: softBorder(isDark), width: 0.5),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _pointTitle(selectedPoint.date, bucket),
+                  style: ZType.statLabel.copyWith(color: colors.textSecondary),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (var i = 0; i < series.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: _GraphMetric(
+                          label: series[i].label,
+                          value: series[i].value(selectedPoint),
+                          color: series[i].color,
+                          symbol: widget.symbol,
+                          colors: colors,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({
+    required this.label,
+    required this.color,
+    required this.colors,
+  });
+
+  final String label;
+  final Color color;
+  final ZenColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: ZType.caption.copyWith(
+            fontSize: 11,
+            color: colors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GraphMetric extends StatelessWidget {
+  const _GraphMetric({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.symbol,
+    required this.colors,
+  });
+
+  final String label;
+  final double value;
+  final Color color;
+  final String symbol;
+  final ZenColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: ZType.caption.copyWith(color: colors.textSecondary)),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            _graphMoney(value, symbol),
+            style: ZType.filterActive.copyWith(fontSize: 13, color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TrendGeometry {
+  _TrendGeometry({required this.size, required this.points}) {
+    plot = Rect.fromLTRB(6, 16, size.width - 6, size.height - 24);
+    var minValue = 0.0;
+    var maxValue = 0.0;
+    for (final point in points) {
+      for (final value in [point.income, point.expense, point.net]) {
+        if (value < minValue) minValue = value;
+        if (value > maxValue) maxValue = value;
+      }
+    }
+    if (maxValue - minValue < 1) {
+      minValue = 0;
+      maxValue = 1;
+    }
+    final padding = (maxValue - minValue) * 0.12;
+    _min = minValue - padding;
+    _max = maxValue + padding;
+  }
+
+  final Size size;
+  final List<_TrendPoint> points;
+  late final Rect plot;
+  late final double _min;
+  late final double _max;
+
+  double get minValue => _min;
+
+  double xAt(int index) => points.length <= 1
+      ? plot.center.dx
+      : plot.left + plot.width * index / (points.length - 1);
+
+  double yAt(double value) =>
+      plot.bottom - ((value - _min) / (_max - _min)) * plot.height;
+
+  int nearestIndex(double dx) {
+    var best = 0;
+    var bestDistance = double.infinity;
+    for (var i = 0; i < points.length; i++) {
+      final distance = (xAt(i) - dx).abs();
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    return best;
+  }
+}
+
+List<int> _tickIndices(int count) {
+  if (count <= 1) return const [0];
+  const target = 5;
+  if (count <= target) return [for (var i = 0; i < count; i++) i];
+  final result = <int>{};
+  for (var i = 0; i < target; i++) {
+    result.add(((count - 1) * i / (target - 1)).round());
+  }
+  return result.toList()..sort();
+}
+
+Path _smoothLinePath(List<Offset> base) {
+  final path = Path();
+  if (base.isEmpty) return path;
+  path.moveTo(base.first.dx, base.first.dy);
+  if (base.length == 1) return path;
+
+  const samples = 14;
+  for (var i = 0; i < base.length - 1; i++) {
+    final p0 = i > 0 ? base[i - 1] : base[i];
+    final p1 = base[i];
+    final p2 = base[i + 1];
+    final p3 = i + 2 < base.length ? base[i + 2] : p2;
+    for (var s = 1; s <= samples; s++) {
+      final t = s / samples;
+      final t2 = t * t;
+      final t3 = t2 * t;
+      final x =
+          0.5 *
+          (2 * p1.dx +
+              (-p0.dx + p2.dx) * t +
+              (2 * p0.dx - 5 * p1.dx + 4 * p2.dx - p3.dx) * t2 +
+              (-p0.dx + 3 * p1.dx - 3 * p2.dx + p3.dx) * t3);
+      final y =
+          0.5 *
+          (2 * p1.dy +
+              (-p0.dy + p2.dy) * t +
+              (2 * p0.dy - 5 * p1.dy + 4 * p2.dy - p3.dy) * t2 +
+              (-p0.dy + 3 * p1.dy - 3 * p2.dy + p3.dy) * t3);
+      path.lineTo(x, y);
+    }
+  }
+  return path;
+}
+
+class _TrendChartPainter extends CustomPainter {
+  const _TrendChartPainter({
+    required this.geometry,
+    required this.selected,
+    required this.series,
+    required this.bucket,
+    required this.gridColor,
+    required this.labelColor,
+    required this.backgroundColor,
+    required this.isDark,
+  });
+
+  final _TrendGeometry geometry;
+  final int selected;
+  final List<_TrendSeries> series;
+  final _GraphBucket bucket;
+  final Color gridColor;
+  final Color labelColor;
+  final Color backgroundColor;
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final plot = geometry.plot;
+    final points = geometry.points;
+    final ticks = _tickIndices(points.length);
+
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 0.5
+      ..style = PaintingStyle.stroke;
+    for (var i = 0; i <= 4; i++) {
+      final y = plot.top + plot.height * i / 4;
+      canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), gridPaint);
+    }
+    for (final index in ticks) {
+      final x = geometry.xAt(index);
+      canvas.drawLine(Offset(x, plot.top), Offset(x, plot.bottom), gridPaint);
+    }
+    if (geometry.minValue < 0) {
+      final zeroY = geometry.yAt(0);
+      canvas.drawLine(
+        Offset(plot.left, zeroY),
+        Offset(plot.right, zeroY),
+        Paint()
+          ..color = labelColor.withValues(alpha: 0.35)
+          ..strokeWidth = 0.7,
+      );
+    }
+
+    canvas.save();
+    canvas.clipRect(plot);
+    for (final item in series) {
+      _drawSeries(canvas, item);
+    }
+
+    final selectedPoint = points[selected];
+    final selectedX = geometry.xAt(selected);
+    canvas.drawLine(
+      Offset(selectedX, plot.top),
+      Offset(selectedX, plot.bottom),
+      Paint()
+        ..color = labelColor.withValues(alpha: isDark ? 0.55 : 0.45)
+        ..strokeWidth = 0.8,
+    );
+
+    for (var i = 0; i < series.length - 1; i++) {
+      final dot = Offset(
+        selectedX,
+        geometry.yAt(series[i].value(selectedPoint)),
+      );
+      canvas.drawCircle(dot, 3.3, Paint()..color = backgroundColor);
+      canvas.drawCircle(dot, 2.1, Paint()..color = series[i].color);
+    }
+
+    final primary = series.last;
+    final primaryDot = Offset(
+      selectedX,
+      geometry.yAt(primary.value(selectedPoint)),
+    );
+    canvas.drawCircle(
+      primaryDot,
+      12,
+      Paint()
+        ..color = primary.color.withValues(alpha: isDark ? 0.30 : 0.22)
+        ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 5),
+    );
+    canvas.drawCircle(primaryDot, 5.4, Paint()..color = backgroundColor);
+    canvas.drawCircle(
+      primaryDot,
+      5.4,
+      Paint()
+        ..color = primary.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    canvas.drawCircle(primaryDot, 2, Paint()..color = primary.color);
+    canvas.restore();
+
+    final labelStyle = TextStyle(
+      fontFamily: ZType.family,
+      fontSize: 10,
+      fontWeight: FontWeight.w500,
+      letterSpacing: -0.1,
+      height: 12 / 10,
+      color: labelColor,
+    );
+    for (final index in ticks) {
+      final label = _pointTickLabel(
+        points[index].date,
+        bucket,
+        first: index == ticks.first,
+      );
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: labelStyle),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      final x = geometry.xAt(index);
+      final left = (x - painter.width / 2)
+          .clamp(2.0, math.max(2.0, size.width - painter.width - 2))
+          .toDouble();
+      painter.paint(canvas, Offset(left, plot.bottom + 7));
+    }
+  }
+
+  void _drawSeries(Canvas canvas, _TrendSeries item) {
+    final points = geometry.points;
+    final offsets = <Offset>[
+      for (var i = 0; i < points.length; i++)
+        Offset(geometry.xAt(i), geometry.yAt(item.value(points[i]))),
+    ];
+    if (offsets.isEmpty) return;
+
+    if (offsets.length == 1) {
+      canvas.drawCircle(offsets.first, 3.6, Paint()..color = item.color);
+      return;
+    }
+
+    final line = _smoothLinePath(offsets);
+    final plot = geometry.plot;
+    final area = Path.from(line)
+      ..lineTo(plot.right, plot.bottom)
+      ..lineTo(plot.left, plot.bottom)
+      ..close();
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, plot.top),
+          Offset(0, plot.bottom),
+          [
+            item.color.withValues(alpha: isDark ? 0.20 : 0.14),
+            item.color.withValues(alpha: 0),
+          ],
+        ),
+    );
+    canvas.drawPath(
+      line,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = item.color.withValues(alpha: isDark ? 0.20 : 0.16)
+        ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 4),
+    );
+    canvas.drawPath(
+      line,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = item.color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrendChartPainter old) =>
+      old.selected != selected ||
+      old.geometry.points != geometry.points ||
+      old.geometry.plot != geometry.plot ||
+      old.series != series ||
+      old.gridColor != gridColor ||
+      old.labelColor != labelColor ||
+      old.backgroundColor != backgroundColor ||
+      old.isDark != isDark ||
+      old.bucket != bucket;
 }
