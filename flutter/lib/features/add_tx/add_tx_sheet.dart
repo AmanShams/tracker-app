@@ -270,6 +270,7 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet>
     final softKey = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF6F6F8);
     final keyText = isDark ? colors.text : const Color(0xFF111111);
 
+    final symbol = ref.watch(currencySymbolProvider);
     final categories =
         ref.watch(categoriesProvider).value ?? const <Category>[];
     final txs = ref.watch(transactionsProvider).value ?? const <Transaction>[];
@@ -354,7 +355,7 @@ class _AddTxSheetState extends ConsumerState<AddTxSheet>
                   Padding(
                     padding: const EdgeInsets.only(right: 2, bottom: 8),
                     child: Text(
-                      r'$',
+                      symbol,
                       style: TextStyle(
                         fontFamily: ZType.family,
                         fontSize: 26,
