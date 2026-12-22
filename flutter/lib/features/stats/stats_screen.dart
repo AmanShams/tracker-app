@@ -923,15 +923,27 @@ class _TrendGraphState extends State<_TrendGraph> {
         value: (point) => point.net,
       ),
     ];
+    final metricSeries = [series[0], series[2], series[1]];
+    var totalIncome = 0.0;
+    var totalExpense = 0.0;
+    for (final point in points) {
+      totalIncome += point.income;
+      totalExpense += point.expense;
+    }
+    final metricValues = [
+      totalIncome,
+      totalIncome - totalExpense,
+      totalExpense,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: 228,
+          height: 252,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final size = Size(constraints.maxWidth, 228);
+              final size = Size(constraints.maxWidth, 252);
               final geometry = _TrendGeometry(size: size, points: points);
               void selectAt(Offset local) {
                 final index = geometry.nearestIndex(local.dx);
@@ -946,6 +958,7 @@ class _TrendGraphState extends State<_TrendGraph> {
               );
 
               return Stack(
+                clipBehavior: Clip.none,
                 children: [
                   Positioned.fill(
                     child: GestureDetector(
@@ -977,6 +990,7 @@ class _TrendGraphState extends State<_TrendGraph> {
                         child: _ChartPill(
                           point: selectedPoint,
                           bucket: bucket,
+                          symbol: widget.symbol,
                           isDark: isDark,
                         ),
                       ),
@@ -992,7 +1006,7 @@ class _TrendGraphState extends State<_TrendGraph> {
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Row(
             children: [
-              for (var i = 0; i < series.length; i++)
+              for (var i = 0; i < 3; i++)
                 Expanded(
                   child: Align(
                     alignment: switch (i) {
@@ -1001,9 +1015,19 @@ class _TrendGraphState extends State<_TrendGraph> {
                       _ => Alignment.centerRight,
                     },
                     child: _GraphMetric(
-                      label: series[i].label,
-                      value: series[i].value(selectedPoint),
-                      color: series[i].color,
+                      label: metricSeries[i].label,
+                      value: metricValues[i],
+                      color: metricSeries[i].color,
+                      crossAxisAlignment: switch (i) {
+                        0 => CrossAxisAlignment.start,
+                        1 => CrossAxisAlignment.center,
+                        _ => CrossAxisAlignment.end,
+                      },
+                      textAlign: switch (i) {
+                        0 => TextAlign.left,
+                        1 => TextAlign.center,
+                        _ => TextAlign.right,
+                      },
                       symbol: widget.symbol,
                       colors: colors,
                     ),
@@ -1024,6 +1048,8 @@ class _GraphMetric extends StatelessWidget {
     required this.color,
     required this.symbol,
     required this.colors,
+    required this.crossAxisAlignment,
+    required this.textAlign,
   });
 
   final String label;
@@ -1031,24 +1057,31 @@ class _GraphMetric extends StatelessWidget {
   final Color color;
   final String symbol;
   final ZenColors colors;
+  final CrossAxisAlignment crossAxisAlignment;
+  final TextAlign textAlign;
 
   @override
   Widget build(BuildContext context) {
+    final boxAlignment = switch (crossAxisAlignment) {
+      CrossAxisAlignment.start => Alignment.centerLeft,
+      CrossAxisAlignment.end => Alignment.centerRight,
+      _ => Alignment.center,
+    };
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: crossAxisAlignment,
       children: [
         Text(
           label,
-          textAlign: TextAlign.center,
+          textAlign: textAlign,
           style: ZType.caption.copyWith(color: colors.textSecondary),
         ),
         const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.center,
+          alignment: boxAlignment,
           child: Text(
             _graphMoney(value, symbol),
-            textAlign: TextAlign.center,
+            textAlign: textAlign,
             style: ZType.filterActive.copyWith(fontSize: 13, color: color),
           ),
         ),
@@ -1069,16 +1102,9 @@ class _ChartPillLayout extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    const gap = 14.0;
     final maxLeft = math.max(8.0, size.width - childSize.width - 8);
     final dx = (dot.dx - childSize.width / 2).clamp(8.0, maxLeft).toDouble();
-    var dy = dot.dy - childSize.height - gap;
-    if (dy < 4) {
-      dy = dot.dy + gap;
-    }
-    final maxTop = math.max(4.0, size.height - childSize.height - 4);
-    dy = dy.clamp(4.0, maxTop).toDouble();
-    return Offset(dx, dy);
+    return Offset(dx, 4);
   }
 
   @override
@@ -1090,16 +1116,74 @@ class _ChartPill extends StatelessWidget {
   const _ChartPill({
     required this.point,
     required this.bucket,
+    required this.symbol,
     required this.isDark,
   });
 
   final _TrendPoint point;
   final _GraphBucket bucket;
+  final String symbol;
   final bool isDark;
 
   @override
   Widget build(BuildContext context) {
     final colors = isDark ? ZenTheme.dark : ZenTheme.light;
+
+    Widget stat(double value, Color color) {
+      return Text(
+        _graphMoney(value, symbol),
+        style: ZType.caption.copyWith(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      );
+    }
+
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _GlassPill(
+            isDark: isDark,
+            child: Text(
+              _pointTitle(point.date, bucket),
+              style: ZType.caption.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: colors.text,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _GlassPill(
+            isDark: isDark,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                stat(point.income, colors.green),
+                const SizedBox(width: 10),
+                stat(point.net, colors.accent),
+                const SizedBox(width: 10),
+                stat(point.expense, colors.red),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GlassPill extends StatelessWidget {
+  const _GlassPill({required this.isDark, required this.child});
+
+  final bool isDark;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     final radius = BorderRadius.circular(100);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1128,18 +1212,7 @@ class _ChartPill extends StatelessWidget {
                 width: 0.5,
               ),
             ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                _pointTitle(point.date, bucket),
-                textAlign: TextAlign.center,
-                style: ZType.caption.copyWith(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: colors.text,
-                ),
-              ),
-            ),
+            child: child,
           ),
         ),
       ),
@@ -1149,7 +1222,7 @@ class _ChartPill extends StatelessWidget {
 
 class _TrendGeometry {
   _TrendGeometry({required this.size, required this.points}) {
-    plot = Rect.fromLTRB(6, 16, size.width - 6, size.height - 24);
+    plot = Rect.fromLTRB(0, 40, size.width, size.height - 24);
     var minValue = 0.0;
     var maxValue = 0.0;
     for (final point in points) {
@@ -1207,13 +1280,10 @@ List<int> _tickIndices(int count) {
   return result.toList()..sort();
 }
 
-Path _smoothLinePath(List<Offset> base) {
-  final path = Path();
-  if (base.isEmpty) return path;
-  path.moveTo(base.first.dx, base.first.dy);
-  if (base.length == 1) return path;
-
-  const samples = 14;
+List<Offset> _smoothOffsets(List<Offset> base, {int samples = 14}) {
+  if (base.isEmpty) return const [];
+  if (base.length == 1) return [base.first];
+  final offsets = <Offset>[base.first];
   for (var i = 0; i < base.length - 1; i++) {
     final p0 = i > 0 ? base[i - 1] : base[i];
     final p1 = base[i];
@@ -1223,22 +1293,83 @@ Path _smoothLinePath(List<Offset> base) {
       final t = s / samples;
       final t2 = t * t;
       final t3 = t2 * t;
-      final x =
+      offsets.add(
+        Offset(
           0.5 *
-          (2 * p1.dx +
-              (-p0.dx + p2.dx) * t +
-              (2 * p0.dx - 5 * p1.dx + 4 * p2.dx - p3.dx) * t2 +
-              (-p0.dx + 3 * p1.dx - 3 * p2.dx + p3.dx) * t3);
-      final y =
+              (2 * p1.dx +
+                  (-p0.dx + p2.dx) * t +
+                  (2 * p0.dx - 5 * p1.dx + 4 * p2.dx - p3.dx) * t2 +
+                  (-p0.dx + 3 * p1.dx - 3 * p2.dx + p3.dx) * t3),
           0.5 *
-          (2 * p1.dy +
-              (-p0.dy + p2.dy) * t +
-              (2 * p0.dy - 5 * p1.dy + 4 * p2.dy - p3.dy) * t2 +
-              (-p0.dy + 3 * p1.dy - 3 * p2.dy + p3.dy) * t3);
-      path.lineTo(x, y);
+              (2 * p1.dy +
+                  (-p0.dy + p2.dy) * t +
+                  (2 * p0.dy - 5 * p1.dy + 4 * p2.dy - p3.dy) * t2 +
+                  (-p0.dy + 3 * p1.dy - 3 * p2.dy + p3.dy) * t3),
+        ),
+      );
     }
   }
+  return offsets;
+}
+
+Path _linePath(List<Offset> points) {
+  final path = Path();
+  if (points.isEmpty) return path;
+  path.moveTo(points.first.dx, points.first.dy);
+  for (final p in points.skip(1)) {
+    path.lineTo(p.dx, p.dy);
+  }
   return path;
+}
+
+void _drawNeedleLine(
+  Canvas canvas,
+  List<Offset> points,
+  Rect plot,
+  Color color,
+  double maxHalf,
+) {
+  if (points.length < 2) return;
+  final taper = math.min(26.0, plot.width * 0.28);
+  final top = <Offset>[];
+  final bottom = <Offset>[];
+  for (var i = 0; i < points.length; i++) {
+    final edge = math.min(
+      points[i].dx - plot.left,
+      math.max(plot.right - points[i].dx, 0.0),
+    );
+    final ramp = (edge / taper).clamp(0.0, 1.0).toDouble();
+    final half = maxHalf * math.pow(ramp, 1.3).toDouble();
+    final prev = i > 0 ? points[i - 1] : points[i];
+    final next = i + 1 < points.length ? points[i + 1] : points[i];
+    final dx = next.dx - prev.dx;
+    final dy = next.dy - prev.dy;
+    final len = math.sqrt(dx * dx + dy * dy);
+    final safe = len == 0 ? 1.0 : len;
+    final nx = -dy / safe;
+    final ny = dx / safe;
+    top.add(Offset(points[i].dx + nx * half, points[i].dy + ny * half));
+    bottom.add(Offset(points[i].dx - nx * half, points[i].dy - ny * half));
+  }
+  final last = points.length - 1;
+  for (var i = 0; i < last; i++) {
+    final mid = (points[i].dx + points[i + 1].dx) / 2;
+    final edge = math.min(mid - plot.left, math.max(plot.right - mid, 0.0));
+    final ramp = (edge / taper).clamp(0.0, 1.0).toDouble();
+    final alpha = 0.04 + 0.96 * math.pow(ramp, 1.2).toDouble();
+    final quad = Path()
+      ..moveTo(top[i].dx, top[i].dy)
+      ..lineTo(top[i + 1].dx, top[i + 1].dy)
+      ..lineTo(bottom[i + 1].dx, bottom[i + 1].dy)
+      ..lineTo(bottom[i].dx, bottom[i].dy)
+      ..close();
+    canvas.drawPath(
+      quad,
+      Paint()
+        ..color = color.withValues(alpha: alpha)
+        ..isAntiAlias = true,
+    );
+  }
 }
 
 class _TrendChartPainter extends CustomPainter {
@@ -1296,6 +1427,7 @@ class _TrendChartPainter extends CustomPainter {
     for (final item in series) {
       _drawSeries(canvas, item);
     }
+    canvas.restore();
 
     final selectedPoint = points[selected];
     final selectedX = geometry.xAt(selected);
@@ -1338,7 +1470,6 @@ class _TrendChartPainter extends CustomPainter {
         ..strokeWidth = 2,
     );
     canvas.drawCircle(primaryDot, 2, Paint()..color = primary.color);
-    canvas.restore();
 
     final labelStyle = TextStyle(
       fontFamily: ZType.family,
@@ -1380,7 +1511,8 @@ class _TrendChartPainter extends CustomPainter {
       return;
     }
 
-    final line = _smoothLinePath(offsets);
+    final lineOffsets = _smoothOffsets(offsets);
+    final line = _linePath(lineOffsets);
     final plot = geometry.plot;
     final area = Path.from(line)
       ..lineTo(plot.right, plot.bottom)
@@ -1398,25 +1530,7 @@ class _TrendChartPainter extends CustomPainter {
           ],
         ),
     );
-    canvas.drawPath(
-      line,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = item.color.withValues(alpha: isDark ? 0.20 : 0.16)
-        ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 4),
-    );
-    canvas.drawPath(
-      line,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = item.color,
-    );
+    _drawNeedleLine(canvas, lineOffsets, plot, item.color, 1.15);
   }
 
   @override
@@ -1520,30 +1634,18 @@ class _GraphCards extends StatelessWidget {
       return _MiniCard(
         colors: colors,
         isDark: isDark,
-        footer: Row(
-          children: [
-            Expanded(
-              child: Container(
-                height: 4,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(100),
-                  gradient: LinearGradient(
-                    colors: [
-                      color.withValues(alpha: isDark ? 0.22 : 0.16),
-                      color,
-                    ],
-                  ),
-                ),
-              ),
+        footer: Container(
+          width: double.infinity,
+          height: 4,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(100),
+            gradient: LinearGradient(
+              colors: [
+                color.withValues(alpha: isDark ? 0.22 : 0.16),
+                color,
+              ],
             ),
-            if (peakIndex >= 0) ...[
-              const SizedBox(width: 6),
-              Text(
-                'Peak ${_shortPointLabel(points[peakIndex].date, bucket)}',
-                style: trailingStyle,
-              ),
-            ],
-          ],
+          ),
         ),
         child: SizedBox.expand(
           child: CustomPaint(
@@ -1552,6 +1654,10 @@ class _GraphCards extends StatelessWidget {
               color: color,
               track: track,
               isDark: isDark,
+              peakLabel: peakIndex >= 0
+                  ? 'Peak ${_shortPointLabel(points[peakIndex].date, bucket)}'
+                  : null,
+              peakStyle: trailingStyle,
             ),
           ),
         ),
@@ -1563,9 +1669,9 @@ class _GraphCards extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: paceCard(expensePace, colors.red)),
-            const SizedBox(width: 10),
             Expanded(child: paceCard(incomePace, colors.green)),
+            const SizedBox(width: 10),
+            Expanded(child: paceCard(expensePace, colors.red)),
           ],
         ),
         const SizedBox(height: 10),
@@ -1574,17 +1680,17 @@ class _GraphCards extends StatelessWidget {
           children: [
             Expanded(
               child: heatmapCard(
-                values: [for (final point in points) point.expense],
-                color: colors.red,
-                peakIndex: expensePeakIndex,
+                values: [for (final point in points) point.income],
+                color: colors.green,
+                peakIndex: incomePeakIndex,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: heatmapCard(
-                values: [for (final point in points) point.income],
-                color: colors.green,
-                peakIndex: incomePeakIndex,
+                values: [for (final point in points) point.expense],
+                color: colors.red,
+                peakIndex: expensePeakIndex,
               ),
             ),
           ],
@@ -1612,7 +1718,7 @@ class _MiniCard extends StatelessWidget {
     final rim = isDark ? const Color(0x14FFFFFF) : const Color(0x0D111111);
     return Container(
       height: 176,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF252528) : colors.surface,
         borderRadius: BorderRadius.circular(20),
@@ -1683,7 +1789,8 @@ class _PacePainter extends CustomPainter {
     if (offsets.length == 1) {
       canvas.drawCircle(offsets.first, 3, Paint()..color = color);
     } else {
-      final line = _smoothLinePath(offsets);
+      final lineOffsets = _smoothOffsets(offsets);
+      final line = _linePath(lineOffsets);
       final area = Path.from(line)
         ..lineTo(plot.right, plot.bottom)
         ..lineTo(plot.left, plot.bottom)
@@ -1700,27 +1807,7 @@ class _PacePainter extends CustomPainter {
             ],
           ),
       );
-      canvas.drawPath(
-        line,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..color = color.withValues(alpha: isDark ? 0.22 : 0.16)
-          ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 3),
-      );
-      canvas.drawPath(
-        line,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..color = color,
-      );
-      final last = offsets.last;
-      canvas.drawCircle(last, 3.2, Paint()..color = color);
+      _drawNeedleLine(canvas, lineOffsets, plot, color, 1.05);
     }
     canvas.restore();
   }
@@ -1744,12 +1831,16 @@ class _HeatmapPainter extends CustomPainter {
     required this.color,
     required this.track,
     required this.isDark,
+    required this.peakLabel,
+    required this.peakStyle,
   });
 
   final List<double> values;
   final Color color;
   final Color track;
   final bool isDark;
+  final String? peakLabel;
+  final TextStyle peakStyle;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1759,16 +1850,18 @@ class _HeatmapPainter extends CustomPainter {
       if (value > maxValue) maxValue = value;
     }
     final count = values.length;
-    const gap = 3.0;
-    final cols = math.sqrt(count).ceil();
-    final rows = (count / cols).ceil();
+    const gap = 6.0;
+    final cols = math.max(2, math.sqrt(count).ceil());
+    var rows = (count / cols).ceil();
+    if (count % cols == 0) rows++;
     final rawWidth = (size.width - gap * (cols - 1)) / cols;
     final rawHeight = (size.height - gap * (rows - 1)) / rows;
     final cell = math.min(rawWidth, rawHeight).clamp(4.0, 34.0).toDouble();
     final gridWidth = cols * cell + gap * (cols - 1);
     final gridHeight = rows * cell + gap * (rows - 1);
     final left = (size.width - gridWidth) / 2;
-    final top = (size.height - gridHeight) / 2;
+    final availableHeight = math.max(0.0, size.height - gridHeight);
+    final top = left <= availableHeight ? left : availableHeight / 2;
     final paint = Paint();
     for (var i = 0; i < count; i++) {
       final col = i % cols;
@@ -1792,6 +1885,30 @@ class _HeatmapPainter extends CustomPainter {
         paint,
       );
     }
+
+    final label = peakLabel;
+    if (label == null || label.isEmpty) return;
+    final lastRowCount = count - (rows - 1) * cols;
+    final gridRight = left + gridWidth;
+    final areaLeft = left + lastRowCount * (cell + gap);
+    final areaWidth = gridRight - areaLeft;
+    if (areaWidth <= 0) return;
+    final textPainter = TextPainter(
+      text: TextSpan(text: label, style: peakStyle),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final scale = math.min(1.0, areaWidth / math.max(textPainter.width, 1));
+    final textWidth = textPainter.width * scale;
+    final textHeight = textPainter.height * scale;
+    final lastRowTop = top + (rows - 1) * (cell + gap);
+    final dx = areaLeft + (areaWidth - textWidth) / 2;
+    final dy = lastRowTop + (cell - textHeight) / 2;
+    canvas.save();
+    canvas.translate(dx, dy);
+    canvas.scale(scale);
+    textPainter.paint(canvas, Offset.zero);
+    canvas.restore();
   }
 
   @override
@@ -1799,5 +1916,7 @@ class _HeatmapPainter extends CustomPainter {
       oldDelegate.values != values ||
       oldDelegate.color != color ||
       oldDelegate.track != track ||
-      oldDelegate.isDark != isDark;
+      oldDelegate.isDark != isDark ||
+      oldDelegate.peakLabel != peakLabel ||
+      oldDelegate.peakStyle != peakStyle;
 }
