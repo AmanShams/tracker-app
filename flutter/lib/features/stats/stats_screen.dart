@@ -15,6 +15,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/category_icon.dart';
 import '../../widgets/main_header.dart';
 import '../../widgets/treemap_grid.dart';
+import 'calendar_view.dart';
 
 /// Stats page.
 /// - Header like the Categories tab, with a glass range dropdown on the right.
@@ -227,7 +228,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     colors: colors,
                     isDark: isDark,
                   ),
-                  _StatsTab.calendar => _CalendarPlaceholder(
+                  _StatsTab.calendar => CalendarView(
+                    txs: all,
                     colors: colors,
                     isDark: isDark,
                   ),
@@ -402,50 +404,6 @@ class _StatsTabBar extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _CalendarPlaceholder extends StatelessWidget {
-  const _CalendarPlaceholder({required this.colors, required this.isDark});
-
-  final ZenColors colors;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 68,
-            height: 68,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: softSurface(isDark),
-              shape: BoxShape.circle,
-              border: Border.all(color: softBorder(isDark), width: 0.5),
-            ),
-            child: AppIcon(
-              name: AppIconName.calendar,
-              size: 30,
-              color: colors.textSecondary,
-              strokeWidth: 1.4,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Calendar view',
-            style: ZType.headingMedium.copyWith(color: colors.text),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Coming next',
-            style: ZType.txSubtitle.copyWith(color: colors.textSecondary),
-          ),
         ],
       ),
     );
