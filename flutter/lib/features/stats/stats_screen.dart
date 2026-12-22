@@ -903,151 +903,74 @@ class _TrendGraphState extends State<_TrendGraph> {
       ),
     ];
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: colors.border.withValues(alpha: isDark ? 0.75 : 0.9),
-          width: 0.5,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                'Cash flow',
-                style: ZType.headingMedium.copyWith(color: colors.text),
-              ),
-              const Spacer(),
-              Text(
-                'Tap to inspect',
-                style: ZType.caption.copyWith(color: colors.textTertiary),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
-            children: [
-              for (final item in series)
-                _LegendDot(
-                  label: item.label,
-                  color: item.color,
-                  colors: colors,
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 228,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final size = Size(constraints.maxWidth, 228);
-                final geometry = _TrendGeometry(size: size, points: points);
-                void selectAt(Offset local) {
-                  final index = geometry.nearestIndex(local.dx);
-                  if (_selected != index) {
-                    setState(() => _selected = index);
-                  }
-                }
-
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapDown: (details) => selectAt(details.localPosition),
-                  onPanDown: (details) => selectAt(details.localPosition),
-                  onPanUpdate: (details) => selectAt(details.localPosition),
-                  child: CustomPaint(
-                    size: size,
-                    painter: _TrendChartPainter(
-                      geometry: geometry,
-                      selected: selectedIndex,
-                      series: series,
-                      bucket: bucket,
-                      gridColor: colors.border.withValues(
-                        alpha: isDark ? 0.6 : 0.9,
-                      ),
-                      labelColor: colors.textSecondary,
-                      backgroundColor: colors.surface,
-                      isDark: isDark,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            decoration: BoxDecoration(
-              color: softSurface(isDark),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: softBorder(isDark), width: 0.5),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _pointTitle(selectedPoint.date, bucket),
-                  style: ZType.statLabel.copyWith(color: colors.textSecondary),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (var i = 0; i < series.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      Expanded(
-                        child: _GraphMetric(
-                          label: series[i].label,
-                          value: series[i].value(selectedPoint),
-                          color: series[i].color,
-                          symbol: widget.symbol,
-                          colors: colors,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LegendDot extends StatelessWidget {
-  const _LegendDot({
-    required this.label,
-    required this.color,
-    required this.colors,
-  });
-
-  final String label;
-  final Color color;
-  final ZenColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        SizedBox(
+          height: 228,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final size = Size(constraints.maxWidth, 228);
+              final geometry = _TrendGeometry(size: size, points: points);
+              void selectAt(Offset local) {
+                final index = geometry.nearestIndex(local.dx);
+                if (_selected != index) {
+                  setState(() => _selected = index);
+                }
+              }
+
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (details) => selectAt(details.localPosition),
+                onPanDown: (details) => selectAt(details.localPosition),
+                onPanUpdate: (details) => selectAt(details.localPosition),
+                child: CustomPaint(
+                  size: size,
+                  painter: _TrendChartPainter(
+                    geometry: geometry,
+                    selected: selectedIndex,
+                    series: series,
+                    bucket: bucket,
+                    gridColor: colors.border.withValues(
+                      alpha: isDark ? 0.6 : 0.9,
+                    ),
+                    labelColor: colors.textSecondary,
+                    backgroundColor: colors.bg,
+                    isDark: isDark,
+                  ),
+                ),
+              );
+            },
+          ),
         ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: ZType.caption.copyWith(
-            fontSize: 11,
-            color: colors.textSecondary,
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _pointTitle(selectedPoint.date, bucket),
+                style: ZType.statLabel.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (var i = 0; i < series.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: _GraphMetric(
+                        label: series[i].label,
+                        value: series[i].value(selectedPoint),
+                        color: series[i].color,
+                        symbol: widget.symbol,
+                        colors: colors,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ),
         ),
       ],
